@@ -1,39 +1,16 @@
 'use client'
 
-/**
- * /projects — "For Project Teams and Businesses"
- * (internal name: Lenga for Projects — title, name, and route are
- * intentionally different; do not "fix" them to match.)
- *
- * Layout & design language:
- *   Hero (navy, satellite photo)
- *     → WHITE pricing section with Lenga logo, main /pricing font styles
- *       (inline 48px price, 13px tracked uppercase label), and a glowing
- *       "ALL 15 DATASETS" badge above the 3 cards.
- *     → Industries (full-bleed home-page style: 4 photos at h-[480px],
- *       free-floating with gold rule + uppercase tracked label, no boxes).
- *     → Feature cards
- *     → GIS facts text
- *     → Quote builder
- *
- * Pricing: there is no public team price. Teams use the quote builder
- * (src/components/TeamQuoteBuilder.tsx): seats, on-site support, custom
- * data, API, their details and a message. No checkout, ever - every CTA
- * routes to the builder.
- */
-
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
-  Users, Globe2, Layers, History, KeyRound, FileCheck2,
-  Crosshair, CheckCircle2, ArrowRight, MapPin, Droplets,
+  Users, Globe2, Layers,
+  CheckCircle2, Droplets,
   Mountain, Building2, FlaskConical, ShieldCheck, Sparkles,
-  Phone, Mail, MessageCircle, Zap, ChevronDown,
+  ChevronDown,
 } from 'lucide-react'
 import { TEAM_TIER_TITLE } from '@/lib/teams'
 import { FREE_DATASET_LIMIT, FREE_TEAM_SEATS } from '@/lib/pricing'
-import TeamQuoteBuilder from '@/components/TeamQuoteBuilder'
 
 const NAVY = '#0D2B45'
 const GOLD = '#F5B800'
@@ -71,9 +48,7 @@ const ALL_DATASETS: { name: string; color: string }[] = [
 
 export default function ProjectsPage() {
   const [isTeamMember, setIsTeamMember] = useState(false)
-  const formRef = useRef<HTMLDivElement>(null)
   const pricingRef = useRef<HTMLDivElement>(null)
-  const [presetSeats, setPresetSeats] = useState<number | null>(null)
 
   useEffect(() => {
     // If the visitor already belongs to a provisioned team, surface the door
@@ -83,10 +58,6 @@ export default function ProjectsPage() {
       .catch(() => {})
   }, [])
 
-  const jumpToForm = (seats: number | null) => {
-    setPresetSeats(seats)
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
 
   return (
     <>
@@ -195,12 +166,6 @@ export default function ProjectsPage() {
             >
               What is included <ChevronDown size={16} />
             </button>
-            <button
-              onClick={() => jumpToForm(null)}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/40 px-7 py-3.5 text-sm font-semibold text-white hover:border-[#F5B800]/80 hover:bg-white/5 transition-colors"
-            >
-              Tell us what you need <ArrowRight size={16} />
-            </button>
             {isTeamMember && (
               <Link
                 href="/team"
@@ -210,9 +175,6 @@ export default function ProjectsPage() {
               </Link>
             )}
           </div>
-          <p className="mt-5 text-sm text-white/60">
-            No price list. Tell us what you need and we send a quote. We provision your team within 1 business day.
-          </p>
         </div>
         {/* Scroll cue: the hero fills the screen, so show there is more below. */}
         <button
@@ -230,60 +192,8 @@ export default function ProjectsPage() {
         <PricingSection />
       </div>
 
-      {/* ── Quote builder — primary CTA, replaces the old price cards ── */}
-      <div ref={formRef} style={{ scrollMarginTop: 80 }}>
-        <section className="bg-white">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
-            <span className="font-display text-[0.95rem] font-bold tracking-[0.14em] uppercase mb-4 block" style={{ color: '#854F0B' }}>
-              Get started
-            </span>
-            <h2 className="font-display text-4xl sm:text-5xl font-bold mb-8" style={{ color: NAVY }}>
-              Tell us what your team needs.
-            </h2>
-            <TeamQuoteBuilder presetSeats={presetSeats} tone="light" />
-          </div>
-        </section>
-      </div>
-
-      {/* ── Urgent contact — secondary path for businesses in a rush ─ */}
-      <UrgentContact />
-
       {/* ── Industries (FULL-BLEED, home-page style) ───────────────── */}
       <IndustriesSection />
-
-      {/* ── What the seat buys ───────────────────────────────────────── */}
-      <section className="bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-          <span
-            className="font-display text-[0.95rem] font-bold tracking-[0.14em] uppercase mb-4 block"
-            style={{ color: '#854F0B' }}
-          >
-            Built for teams
-          </span>
-          <h2 className="font-display text-4xl sm:text-5xl font-bold mb-10" style={{ color: NAVY }}>
-            What every seat unlocks.
-          </h2>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[
-              { icon: Layers,     title: 'The full catalogue',        body: 'All 21 datasets across all 54 African countries. Boundaries, rivers, rainfall, LULC, soils, population, protected areas and more. This tier is never a reduced catalogue.' },
-              { icon: History,    title: 'Shared download history',   body: 'Every pull is logged with dataset, country, CRS, format, who and when. New joiners see months of team context on day one.' },
-              { icon: Crosshair,  title: 'Duplicate-pull warnings',   body: 'Opening a layer a teammate already downloaded? The workspace says so before you spend another download on it.' },
-              { icon: KeyRound,   title: 'API access',                body: 'Programmatic access to the catalogue with per-minute rate limits and monthly quotas. Exclusive to team plans.' },
-              { icon: MapPin,     title: 'Project area of operation', body: 'Set your operating countries once; the workspace keeps the whole team oriented on the same region.' },
-              { icon: FileCheck2, title: 'Commercial licence',        body: 'Use the data in client deliverables and commercial work, plus custom sub-country datasets on request and direct email support.' },
-            ].map(({ icon: Icon, title, body }) => (
-              <div key={title} className="rounded-2xl border border-gray-200 bg-white p-6 hover:shadow-md transition-shadow">
-                <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ background: 'rgba(245,184,0,0.12)' }}>
-                  <Icon size={20} style={{ color: '#854F0B' }} />
-                </div>
-                <h3 className="mt-4 text-base font-bold" style={{ color: NAVY }}>{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-gray-600">{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ── GIS facts (dark, condensed text block) ───────────────────── */}
       <section style={{ background: NAVY }} className="text-white">
@@ -333,11 +243,10 @@ function PricingSection() {
             For teams
           </span>
           <h2 className="font-display" style={{ fontSize: '48px', fontWeight: 700, lineHeight: 1.08, color: NAVY, margin: '0 0 1rem' }}>
-            Priced to what your team needs.
+            A shared GIS workspace.
           </h2>
           <p style={{ fontSize: '17px', color: '#444', margin: 0, maxWidth: '580px', lineHeight: 1.5 }}>
-            Every dataset, all 54 African countries, and a shared project workspace.
-            Tell us how many people, and whether you want on-site support, custom data or API access, and we send a quote.
+            Create maps together and keep track of the datasets your team works with.
           </p>
         </div>
 
@@ -349,7 +258,7 @@ function PricingSection() {
           <div className="flex items-center justify-center gap-2 mb-3.5">
             <Sparkles size={16} style={{ color: GOLD }} />
             <span className="text-[0.72rem] font-extrabold tracking-[0.22em] uppercase" style={{ color: GOLD }}>
-              Every team plan unlocks all 21 datasets
+              Explore the Lenga Maps catalogue
             </span>
             <Sparkles size={16} style={{ color: GOLD }} />
           </div>
@@ -379,7 +288,7 @@ function PricingSection() {
             <p className="font-bold text-gray-900">Try it free with your team</p>
             <p className="text-sm text-gray-600 mt-1">
               A free team gets the full project workspace for {FREE_TEAM_SEATS} people and {FREE_DATASET_LIMIT} datasets you choose, with no end date.
-              Upgrade whenever you need more seats or every dataset; your projects carry over.
+              Your team can keep its projects in one shared workspace.
             </p>
           </div>
           <Link href="/team?start=free" className="shrink-0 rounded-xl px-5 py-2.5 text-sm font-bold text-white" style={{ background: NAVY }}>
@@ -387,10 +296,7 @@ function PricingSection() {
           </Link>
         </div>
 
-        <p className="text-center text-sm text-gray-500 mt-7">
-          Once you accept a quote we provision your team within 1 business day.
-          {' '}Sector packs (carbon and MRV, mining and more) are quoted separately.
-        </p>
+
       </div>
     </section>
   )
@@ -501,102 +407,6 @@ function IndustriesSection() {
               <span className="text-xs font-semibold text-white/90">{label}</span>
             </div>
           ))}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-// ── Urgent contact band ──────────────────────────────────────────────────
-// Secondary path for businesses on a deadline. The form above is the
-// preferred channel (sets a quote_request row, gives us context). This
-// section is visible but visually narrower — a single navy card with gold
-// accents — so it never competes with the primary CTA above. Two real
-// businesses have already reached out by phone/email, so this exists
-// because the need exists, not because we want to dilute the form.
-function UrgentContact() {
-  const tracks = [
-    {
-      icon: MessageCircle,
-      label: 'WhatsApp & Calls',
-      value: '+260 965 699 359',
-      href:  'https://wa.me/260965699359?text=Hi%20Lenga%20Maps%2C%20we%20need%20datasets%20urgently.',
-      hint:  'Fastest. Message or call.',
-    },
-    {
-      icon: Phone,
-      label: 'Calls only',
-      value: '+260 779 187 025',
-      href:  'tel:+260779187025',
-      hint:  'Voice only, weekdays.',
-    },
-    {
-      icon: Mail,
-      label: 'Direct email',
-      value: 'mulenga@lengamaps.com',
-      href:  'mailto:mulenga@lengamaps.com?subject=Urgent%3A%20Team%20Data%20Request',
-      hint:  'Founder inbox.',
-    },
-  ]
-
-  return (
-    <section className="bg-white">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-20">
-        <div
-          className="rounded-2xl overflow-hidden"
-          style={{
-            background: 'linear-gradient(135deg, #0D2B45 0%, #102f4e 60%, #0a2238 100%)',
-            border: `1px solid rgba(245,184,0,0.45)`,
-            boxShadow: '0 10px 32px rgba(13,43,69,0.18), 0 0 0 1px rgba(245,184,0,0.12)',
-          }}
-        >
-          <div className="px-6 sm:px-10 py-8 sm:py-9 grid lg:grid-cols-[1fr_1.6fr] gap-8 items-center">
-            {/* Left: pitch */}
-            <div>
-              <div className="flex items-center gap-2.5 mb-3">
-                <Zap size={16} style={{ color: GOLD }} />
-                <span className="text-[0.7rem] font-bold tracking-[0.22em] uppercase" style={{ color: GOLD }}>
-                  In a rush?
-                </span>
-              </div>
-              <h3 className="text-white font-extrabold text-2xl sm:text-[1.7rem] leading-tight">
-                Need our datasets urgently?
-              </h3>
-              <p className="mt-3 text-white/75 text-sm leading-relaxed">
-                A couple of teams already reached out by phone instead of the form
-                because they needed turnaround the same day. If you&apos;re on a
-                deadline, get us directly:
-              </p>
-            </div>
-
-            {/* Right: contact methods */}
-            <div className="grid sm:grid-cols-3 gap-3">
-              {tracks.map(({ icon: Icon, label, value, href, hint }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target={href.startsWith('http') ? '_blank' : undefined}
-                  rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  className="group rounded-xl p-4 transition-all hover:-translate-y-0.5"
-                  style={{
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(245,184,0,0.25)',
-                  }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <Icon size={16} style={{ color: GOLD }} />
-                    <span className="text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: GOLD }}>
-                      {label}
-                    </span>
-                  </div>
-                  <div className="text-white text-sm font-bold group-hover:text-[#F5B800] transition-colors break-all">
-                    {value}
-                  </div>
-                  <div className="mt-1 text-[11px] text-white/55">{hint}</div>
-                </a>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </section>
