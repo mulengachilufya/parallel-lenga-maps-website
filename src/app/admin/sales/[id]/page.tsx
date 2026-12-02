@@ -109,7 +109,7 @@ function AccountPage() {
     } else if (t.kind === 'meeting') setDialog({ kind: 'log', what: 'meeting', taskId: t.id })
   }
 
-  if (err && !d) return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-gray-600">{err} <Link href="/admin/sales" className="underline">Back to the pipeline</Link></div>
+  if (err && !d) return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-gray-600">{err} <Link href="/admin/sales?view=outreach" className="underline">Back to the pipeline</Link></div>
   if (!d) return <Spinner />
 
   const { account: a } = d
@@ -131,7 +131,7 @@ function AccountPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 text-gray-900">
-      <Link href={a.pipeline === 'partner' ? '/admin/partners' : '/admin/sales'} className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900"><ArrowLeft size={14} /> {a.pipeline === 'partner' ? 'Partnerships' : 'Pipeline'}</Link>
+      <Link href={a.pipeline === 'partner' ? '/admin/partners?view=outreach' : '/admin/sales?view=outreach'} className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900"><ArrowLeft size={14} /> {a.pipeline === 'partner' ? 'Partnerships' : 'Pipeline'}</Link>
 
       <div className="mt-3 flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
@@ -152,7 +152,7 @@ function AccountPage() {
       {a.pipeline === 'partner' && d.partnership && (
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
           <b>Partner</b> on the {track(d.partnership.track).label} track, at <b>{partnerStageLabel(d.partnership.stage)}</b>.{' '}
-          <Link href="/admin/partners" className="underline">Manage the partnership</Link>. The sales stages below don&apos;t apply.
+          <Link href="/admin/partners?view=outreach" className="underline">Manage the partnership</Link>. The sales stages below don&apos;t apply.
         </div>
       )}
 
@@ -287,7 +287,7 @@ function AccountPage() {
           {a.notes && <Box title="Notes"><p className="text-sm text-gray-700 whitespace-pre-wrap">{a.notes}</p></Box>}
 
           {access.full && (
-            <button onClick={async () => { if (await deleteOrg(id, a.name)) router.push(a.pipeline === 'partner' ? '/admin/partners' : '/admin/sales') }}
+            <button onClick={async () => { if (await deleteOrg(id, a.name)) router.push(a.pipeline === 'partner' ? '/admin/partners?view=outreach' : '/admin/sales?view=outreach') }}
                     className="text-xs text-gray-400 hover:text-red-600 inline-flex items-center gap-1"><Trash2 size={12} /> Delete from the pipeline</button>
           )}
         </aside>

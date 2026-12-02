@@ -9,6 +9,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import CommercialPipeline from '@/components/admin/CommercialPipeline'
 import { Loader2 } from 'lucide-react'
 import DraftsTab from '@/components/sales/DraftsTab'
 import LinkedInTab from '@/components/sales/LinkedInTab'
@@ -25,7 +26,13 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export default function Wrapper() {
-  return <Suspense fallback={<div className="py-24 flex justify-center"><Loader2 size={28} className="animate-spin text-gray-400" /></div>}><PartnersPage /></Suspense>
+  return <Suspense fallback={<div className="py-24 flex justify-center"><Loader2 size={28} className="animate-spin text-gray-400" /></div>}><PipelineView /></Suspense>
+}
+
+function PipelineView() {
+  const params = useSearchParams()
+  if (params.get('view') === 'outreach' || params.has('tab')) return <PartnersPage />
+  return <CommercialPipeline workspace="partners" />
 }
 
 function PartnersPage() {
@@ -53,6 +60,7 @@ function PartnersPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 text-gray-900">
+      <Link href="/admin/partners" className="mb-2 inline-block text-sm underline">Back to Partnerships</Link>
       <h1 className="text-2xl font-bold text-gray-900">Partnerships</h1>
       <p className="text-sm text-gray-500 mt-1">
         Partners we are reaching out to, by email and on LinkedIn. Customers are in <Link href="/admin/sales" className="underline">Sales</Link>.
