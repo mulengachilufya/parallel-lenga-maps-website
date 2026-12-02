@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/sales/client'
 import {
-  briefs, linkedinAnalytics, outreachDraft, pluginPage, researchDate, zambiaEnso, zambiaOutlook,
+  briefs, linkedinAnalytics, outreachDraft, pluginPage, regionalOutlooks, researchDate,
   type ResearchBrief,
 } from '@/lib/sales/resilience-research'
 import type { Entry } from '@/lib/sales/commercial-pipeline'
@@ -46,7 +46,7 @@ function DealGuide() {
   return <details className="rounded-xl border bg-white p-4">
     <summary className="cursor-pointer font-semibold">How to qualify and structure a deal</summary>
     <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-gray-700">
-      <li><strong>Start with the decision owner.</strong> Ask which action changes, where, when, which evidence they trust, and who can fund a pilot. Use the latest local outlook to ask where the risk matters.</li>
+      <li><strong>Start with the decision owner.</strong> Find a current project, contract or recurring expense before outreach. Ask who owns the budget, what the incumbent covers and what has to be delivered by when. Use the latest local outlook to ask where the risk matters.</li>
       <li><strong>Test your catalog first.</strong> Match geography, time range, spatial resolution and updates. Verify terms and try a sample against the buyer’s normal method. Quote a scoped, paid delivery when the existing layers are sufficient.</li>
       <li><strong>Price the data gap.</strong> Ask the custodian or provider for a representative sample and conditional quote. Confirm raw and derived sharing rights, territory, named users and quote expiry. Return to the buyer with written acceptance criteria, price and a conditional commitment. Review sufficient commitments before purchasing.</li>
       <li><strong>Quote infrastructure when the workflow repeats.</strong> Agree who supplies inputs, validates updates and gets access. Specify the format or API, refresh frequency, failure handling, uptime, data ownership, exit/export and the acceptance test. Separate setup and recurring service fees and calculate margin over a common term.</li>
@@ -57,6 +57,7 @@ function DealGuide() {
 
 function BriefDetail({ brief }: { brief: ResearchBrief }) {
   const [catalog, setCatalog] = useState<CatalogResult[]>()
+  const country = brief.catalogCountry ?? 'Zambia'
   const [inbox, setInbox] = useState<{ email: string | null; pages: number }>()
   const [checkingCatalog, setCheckingCatalog] = useState(Boolean(brief.datasets?.length))
   const [checkingInbox, setCheckingInbox] = useState(false)
@@ -91,17 +92,18 @@ function BriefDetail({ brief }: { brief: ResearchBrief }) {
       <div><dt className="font-semibold">Decision to validate</dt><dd>{brief.decision}</dd></div>
       <div><dt className="font-semibold">Data and deliverable</dt><dd>{brief.data}</dd></div>
       <div><dt className="font-semibold">Gaps and conditions</dt><dd>{brief.gap}</dd></div>
-      <div><dt className="font-semibold">First approach</dt><dd>{brief.contact}. {brief.next}</dd></div>
+      <div><dt className="font-semibold">First approach</dt><dd>{brief.contact}. {brief.next}
+        {brief.contactSite && <> <a className={sourceLink} href={brief.contactSite}>Contact page</a></>}</dd></div>
     </dl>
     <div className="flex flex-wrap gap-2">
       <button type="button" className={action} disabled={checkingInbox}
         onClick={() => void checkInbox()}>{checkingInbox ? 'Looking for inbox…' : 'Find public organization inbox'}</button>
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {checkingCatalog && <p className="text-sm" role="status">Checking Zambia’s catalog…</p>}
-    {catalog?.length === 0 && <p className="text-sm" role="status">Zambia catalog check unavailable.</p>}
+    {checkingCatalog && <p className="text-sm" role="status">Checking {country}’s catalog…</p>}
+    {catalog?.length === 0 && <p className="text-sm" role="status">{country} catalog check unavailable.</p>}
     {!!catalog?.length && <div aria-live="polite" className="rounded-lg bg-slate-50 p-3 text-sm">
-      <p className="font-semibold">Zambia catalog matches</p>
+      <p className="font-semibold">{country} catalog matches</p>
       <ul className="my-2 space-y-1">
         {catalog.map(({ id, name, count, source }) => <li key={id}>{name} · {count === null ? 'check unavailable' : count === 0 ? 'no file listed' : `${count} listed`}
           {source && <span className="text-gray-600"> · {source}</span>}</li>)}
@@ -135,34 +137,47 @@ function ResearchDetails({ brief }: { brief: ResearchBrief }) {
   </details>
 }
 
-export default function ResilienceResearch({ kind, entries, disabled, onOpen }: {
-  kind: ResearchBrief['kind']; entries: Entry[]; disabled: boolean; onOpen: (brief: ResearchBrief) => void
+export default function ResilienceResearch({ kind, entries, disabled, fullQueue, onOpen }: {
+  kind: ResearchBrief['kind']; entries: Entry[]; disabled: boolean; fullQueue: boolean
+  onOpen: (brief: ResearchBrief) => void
 }) {
+  const matches = briefs.filter((brief) => brief.kind === kind)
+  const ranked = matches.filter((brief) => brief.spend || brief.id === 'planet')
+  const earlier = matches.filter((brief) => !ranked.includes(brief))
+
+  function card(brief: ResearchBrief) {
+    const saved = entries.some((entry) => entry.id === brief.entryId)
+    return <article key={brief.id} className="rounded-xl border bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-gray-600">{[brief.priority, brief.region, brief.sector].filter(Boolean).join(' · ')}</p>
+          <h3 className="font-semibold">{brief.organization}</h3>
+        </div>
+        <button type="button" className={action} disabled={disabled || (fullQueue && !saved)} onClick={() => onOpen(brief)}>
+          {saved ? 'Edit saved entry' : kind === 'deal' ? 'Review for active queue' : 'Start partner from brief'}
+        </button>
+      </div>
+      {brief.spend && <p className="mt-2 text-sm text-gray-700"><strong>Buying evidence</strong> · {brief.spend}</p>}
+      <p className="mt-2 text-sm text-gray-700">{brief.reason} <a className={sourceLink} href={brief.source}>Organization source</a></p>
+      <ResearchDetails brief={brief} />
+    </article>
+  }
+
   return <section aria-label="El Niño research" className="space-y-3">
     <div>
-      <h2 className="text-lg font-bold">El Niño opportunities in Zambia</h2>
+      <h2 className="text-lg font-bold">{kind === 'deal' ? 'El Niño prospect research' : 'Partner research'}</h2>
       <p className="mt-1 text-sm text-gray-600">
-        Researched {researchDate}. Use the local outlook and buyer’s area to confirm the risk and the timing.{' '}
-        <a className={sourceLink} href={zambiaEnso}>Zambia ENSO Explorer</a>{' · '}
-        <a className={sourceLink} href={zambiaOutlook}>Zambia outlook</a>
+        Researched {researchDate}. Compare the forecast at the buyer’s location with an actual purchasing decision.{' '}
+        {regionalOutlooks.map(({ label, url }, index) => <span key={label}>
+          {index > 0 && ' · '}<a className={sourceLink} href={url}>{label}</a>
+        </span>)}
       </p>
     </div>
     <DealGuide />
-    {briefs.filter((brief) => brief.kind === kind).map((brief) => {
-      const saved = entries.some((entry) => entry.id === brief.entryId)
-      return <article key={brief.id} className="rounded-xl border bg-white p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-gray-600">{brief.priority} · {brief.sector}</p>
-            <h3 className="font-semibold">{brief.organization}</h3>
-          </div>
-          <button type="button" className={action} disabled={disabled} onClick={() => onOpen(brief)}>
-            {saved ? 'Edit saved entry' : kind === 'deal' ? 'Start deal from brief' : 'Start partner from brief'}
-          </button>
-        </div>
-        <p className="mt-2 text-sm text-gray-700">{brief.reason} <a className={sourceLink} href={brief.source}>Organization source</a></p>
-        <ResearchDetails brief={brief} />
-      </article>
-    })}
+    {ranked.map(card)}
+    {earlier.length > 0 && <details className="rounded-xl border bg-white p-4">
+      <summary className="cursor-pointer text-sm font-semibold">Earlier research ({earlier.length})</summary>
+      <div className="mt-3 space-y-3">{earlier.map(card)}</div>
+    </details>}
   </section>
 }

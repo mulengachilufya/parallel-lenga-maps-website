@@ -1,3 +1,4 @@
+import type { ProspectFollowUp } from './prospect-follow-up'
 import type { Delivery } from './resilience-research'
 
 export const titles = {
@@ -36,6 +37,7 @@ export type Pledge = { buyer: string; confirmedTerms: string }
 export type Deal = {
   supplierId: string
   delivery?: Delivery
+  followUp?: ProspectFollowUp
   specification: string
   license: string
   quote: string

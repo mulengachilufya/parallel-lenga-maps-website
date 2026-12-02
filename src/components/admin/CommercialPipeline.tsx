@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '@/lib/sales/client'
 import { type Delivery, type ResearchBrief } from '@/lib/sales/resilience-research'
+import { activeProspectLimit, isActiveProspect, lastOutreach, prospectDate } from '@/lib/sales/prospect-follow-up'
+import { ProspectEditor, ProspectQueueNav, ProspectSummary, type QueueView } from './ProspectFollowUp'
 import ResilienceResearch, { DistributionSources } from './ResilienceResearch'
 import {
   dealSummary, dealTerms, growthMetrics, hasDealTerms, newDraft, statuses, titles, workspaceKinds,
@@ -184,6 +186,7 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
   const [editor, setEditor] = useState<Entry>()
   const [busy, setBusy] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  const [queueView, setQueueView] = useState<QueueView>('Active')
 
   useEffect(() => {
     let active = true
@@ -199,11 +202,11 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
     if (editorId) editorHeading.current?.focus()
   }, [editorId])
 
-  async function save(draft: Entry) {
+  async function save(draft: Entry, activity?: Record<string, FormDataEntryValue | null>) {
     setBusy(true)
     setSaveError('')
     try {
-      const { entry } = await api<{ entry: Entry }>(endpoint, { method: 'POST', body: draft })
+      const { entry } = await api<{ entry: Entry }>(endpoint, { method: 'POST', body: { ...draft, activity } })
       setPayload((previous) => previous && {
         ...previous, entries: [entry, ...previous.entries.filter((row) => row.id !== entry.id)],
       })
@@ -229,7 +232,8 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
         name: `${brief.organization} · ${brief.sector}`,
         details: {
           ...draft.details, delivery: brief.delivery,
-          specification: [brief.decision, brief.data, brief.gap, `Research: ${brief.source}`].join('\n\n'),
+          followUp: { contact: brief.contact, due: '', history: [] },
+          specification: [brief.decision, brief.data, brief.spend, brief.gap, `Research: ${brief.source}`].join('\n\n'),
         },
       })
     } else {
@@ -240,7 +244,25 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
     }
   }
 
-  const entries = payload?.entries.filter((entry) => entry.kind === kind && (showArchived || entry.status !== 'Archived'))
+  const deals = payload?.entries.filter((entry): entry is Entry<'deal'> => entry.kind === 'deal') ?? []
+  const active = deals.filter((entry) => isActiveProspect(entry.status)).length
+  const fullQueue = kind === 'deal' && active >= activeProspectLimit
+  const today = prospectDate(new Date())
+  const queue = deals.filter((entry) => {
+    if (queueView === 'All') return true
+    if (queueView === 'Active') return isActiveProspect(entry.status)
+    if (queueView === 'Due') {
+      const due = entry.details.followUp?.due
+      return isActiveProspect(entry.status) && !!due && due <= today
+    }
+    return lastOutreach(entry.details.followUp)?.outcome === queueView
+  }).sort((a, b) => {
+    const aDue = a.details.followUp?.due || '9999-12-31'
+    const bDue = b.details.followUp?.due || '9999-12-31'
+    return aDue.localeCompare(bDue)
+  })
+  const entries = kind === 'deal' ? queue
+    : payload?.entries.filter((entry) => entry.kind === kind && (showArchived || entry.status !== 'Archived'))
   const metadata = info[kind]
 
   return <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 text-gray-900 sm:px-6 sm:py-8">
@@ -257,13 +279,24 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
     </nav>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-gray-600">{metadata.description}</p>
-      {payload && !editor && <button type="button" className={primary} onClick={() => { setSaveError(''); setEditor({ ...newDraft(kind), id: crypto.randomUUID(), revision: 0 }) }}>{metadata.add}</button>}
+      {payload && !editor && <button type="button" className={primary} disabled={fullQueue} onClick={() => { setSaveError(''); setEditor({ ...newDraft(kind), id: crypto.randomUUID(), revision: 0 }) }}>{metadata.add}</button>}
     </div>
+    {payload && kind === 'deal' && <ProspectQueueNav active={active} view={queueView} onChange={setQueueView} />}
+    {fullQueue && <p className="text-sm text-gray-600">Pause or close a prospect to free an active place.</p>}
     {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
     {!payload && !loadError && <p role="status" className="text-sm text-gray-600">Loading pipeline…</p>}
     {payload && kind === 'growth' && <DistributionSources />}
-    {editor && <form className="rounded-xl border bg-white p-5"
-      onSubmit={(event) => { event.preventDefault(); if (!busy) void save(editor) }}>
+    {editor && <form key={editor.id} className="rounded-xl border bg-white p-5"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (busy) return
+        const fields = new FormData(event.currentTarget)
+        const activity = editor.kind === 'deal' ? {
+          outcome: fields.get('activity-outcome'), channel: fields.get('activity-channel'),
+          date: fields.get('activity-date'), note: fields.get('activity-note'),
+        } : undefined
+        void save(editor, activity)
+      }}>
       <fieldset disabled={busy} className="space-y-4">
         <legend ref={editorHeading} tabIndex={-1} className="scroll-mt-24 px-1 font-semibold">{editor.revision > 0 ? `Edit ${editor.name || 'entry'}` : metadata.add}</legend>
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
@@ -276,8 +309,15 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
         </div>
         {editor.kind === 'growth' && <GrowthFields growth={editor.details}
           set={(details) => setEditor({ ...editor, details })} />}
-        {editor.kind === 'deal' && <DealFields deal={editor.details} suppliers={payload?.suppliers ?? []}
-          set={(details) => setEditor({ ...editor, details })} />}
+        {editor.kind === 'deal' && <>
+          <ProspectEditor followUp={editor.details.followUp}
+            onChange={(followUp) => setEditor({ ...editor, details: { ...editor.details, followUp } })} />
+          <details open={editor.revision === 0} className="space-y-4 rounded-lg border p-4">
+            <summary className="cursor-pointer font-semibold">Deal scope, terms and pricing</summary>
+            <DealFields deal={editor.details} suppliers={payload?.suppliers ?? []}
+              set={(details) => setEditor({ ...editor, details })} />
+          </details>
+        </>}
         {(editor.kind === 'supply' || editor.kind === 'adoption') && <>
             <TextField label="Contact" value={editor.details.contact} max={300}
               onChange={(contact) => setEditor({ ...editor, details: { ...editor.details, contact } })} />
@@ -293,21 +333,22 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
         </div>
       </fieldset>
     </form>}
-    {payload && kind !== 'growth' && <ResilienceResearch kind={kind} entries={payload.entries}
-      disabled={!!editor} onOpen={openBrief} />}
-    {payload && <label className="inline-flex items-center gap-2 text-sm text-gray-600">
+    {payload && kind !== 'deal' && <label className="inline-flex items-center gap-2 text-sm text-gray-600">
       <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> Show archived
     </label>}
-    {entries?.length === 0 && <p className="text-sm text-gray-600">No entries in this view.</p>}
+    {payload && entries?.length === 0 && <p className="text-sm text-gray-600">No entries in this view.</p>}
     <div className="space-y-3">
       {entries?.map((entry) => <article key={entry.id} className="space-y-3 rounded-xl border bg-white p-5">
         <div className="flex items-start justify-between gap-3">
           <div><h2 className="font-semibold">{entry.name}</h2><p className="mt-1 text-xs text-gray-600">{entry.status}</p></div>
           <button type="button" className={secondary} disabled={!!editor} onClick={() => { setSaveError(''); setEditor(entry) }}>Edit<span className="sr-only"> {entry.name}</span></button>
         </div>
+        {entry.kind === 'deal' && <ProspectSummary entry={entry} />}
         <EntrySummary entry={entry} />
         {entry.next_step && <p className="text-sm text-gray-700"><strong>Next action</strong> · {entry.next_step}</p>}
       </article>)}
     </div>
+    {payload && kind !== 'growth' && <ResilienceResearch kind={kind} entries={payload.entries}
+      disabled={!!editor} fullQueue={fullQueue} onOpen={openBrief} />}
   </main>
 }

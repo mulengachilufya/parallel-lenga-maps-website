@@ -1,3 +1,5 @@
+import { regionalProspects } from './regional-prospects'
+
 export type ResearchKind = 'deal' | 'supply' | 'adoption'
 export type Delivery = 'catalog' | 'licensed' | 'infrastructure'
 
@@ -7,7 +9,11 @@ export type ResearchBrief = {
   kind: ResearchKind
   organization: string
   sector: string
+  region?: string
+  catalogCountry?: string
+  spend?: string
   contact: string
+  contactSite?: string
   source: string
   priority: 'Start here' | 'Validate next' | 'Conditional'
   reason: string
@@ -21,13 +27,17 @@ export type ResearchBrief = {
   delivery?: Delivery
 }
 
-export const zambiaOutlook = 'https://fews.net/southern-africa/zambia/food-security-outlook/october-2026'
-export const zambiaEnso = 'https://zmd.gov.zm/zambia-enso-explorer/'
+export const regionalOutlooks = [
+  { label: 'Southern Africa', url: 'https://fews.net/southern-africa' },
+  { label: 'East Africa', url: 'https://fews.net/east-africa/seasonal-monitor/november-2026' },
+  { label: 'Global outlook', url: 'https://knowledge4policy.ec.europa.eu/publication/effects-el-nino-global-food-security-nutrition-issue-3-november-2026_en' },
+]
 export const pluginPage = 'https://plugins.qgis.org/plugins/qgis_dataset_catalog/'
 export const linkedinAnalytics = 'https://www.linkedin.com/help/linkedin/answer/a701208'
 export const researchDate = '3 December 2026'
 
 export const briefs: readonly ResearchBrief[] = [
+  ...regionalProspects,
   {
     id: 'zambia-sugar', entryId: '5f10d5aa-6c39-4fa2-a67c-000000000001', kind: 'deal', organization: 'Zambia Sugar', sector: 'Agriculture and irrigation',
     contact: 'Agriculture or Irrigation Operations lead, Nakambala',

@@ -24,19 +24,20 @@ export async function GET(req: NextRequest) {
   if (!brief || (check !== 'catalog' && check !== 'inbox')) return jsonError('unknown_check', 400)
   if (!can(access, brief.kind === 'deal' ? 'sales' : 'partners')) return jsonError('forbidden', 403)
   if (check === 'inbox') {
-    const { email, pages } = await emailFromSite(new URL(brief.source).origin)
+    const { email, pages } = await emailFromSite(new URL(brief.contactSite ?? brief.source).origin)
     return NextResponse.json({ email, pages })
   }
 
+  const country = brief.catalogCountry ?? 'Zambia'
   const datasets = await Promise.all((brief.datasets ?? []).map(async (id) => {
     const spec = findDataset(id)
     if (!spec) return { id, name: id, count: null, source: null }
     try {
-      const files = await listFilesForDataset(spec, 'Zambia')
+      const files = await listFilesForDataset(spec, country)
       return { id, name: spec.name, count: new Set(files.map((file) => file.r2_key).filter(Boolean)).size, source: spec.source }
     } catch {
       return { id, name: spec.name, count: null, source: spec.source }
     }
   }))
-  return NextResponse.json({ datasets })
+  return NextResponse.json({ country, datasets })
 }

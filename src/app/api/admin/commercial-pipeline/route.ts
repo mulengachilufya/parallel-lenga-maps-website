@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { growthMetrics, statuses, workspaceKinds } from '@/lib/sales/commercial-pipeline'
+import {
+  lastOutreach, outreachChannels, outreachOutcomes, prospectDate, validProspectDate, type OutreachActivity,
+} from '@/lib/sales/prospect-follow-up'
 import { allRows, db, isUuid, jsonError } from '@/lib/sales/server'
 import { can, currentAccess } from '@/lib/staff'
 
@@ -53,8 +56,12 @@ export async function POST(req: NextRequest) {
   }
 
   const name = clean(body.name, 160)
-  const status = statuses.find((value) => value === body.status)
+  let status = statuses.find((value) => value === body.status)
   if (!name || !status) return jsonError('validation', 400, 'Enter a name and status.')
+  const { id, revision } = body
+  if (!isUuid(id) || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647) {
+    return jsonError('invalid_revision', 400)
+  }
   const input = record(body.details)
   let details
   if (kind === 'growth') {
@@ -69,6 +76,45 @@ export async function POST(req: NextRequest) {
     }
     if (!details.channel) return jsonError('validation', 400, 'Enter a distribution channel.')
   } else if (kind === 'deal') {
+    let history: OutreachActivity[] = []
+    if (revision > 0) {
+      const previous = await db.from(table).select('details')
+        .eq('id', id).eq('kind', 'deal').eq('revision', revision).maybeSingle()
+      if (previous.error) return jsonError('load_failed', 500, 'Could not load the outreach history.')
+      if (!previous.data) return jsonError('conflict', 409, 'This entry has changed. Reload the page before editing it again.')
+      history = previous.data.details?.followUp?.history ?? []
+    }
+
+    const followUp = record(input.followUp)
+    const contact = clean(followUp.contact, 300)
+    let due = validProspectDate(followUp.due) ? followUp.due : ''
+    if (followUp.due && !due) return jsonError('invalid_follow_up', 400, 'Enter a valid follow-up date.')
+    const activity = record(body.activity)
+    if (!activity.outcome && clean(activity.note, 1000)) {
+      return jsonError('invalid_activity', 400, 'Choose an outcome to save the outreach note.')
+    }
+    if (activity.outcome) {
+      const outcome = outreachOutcomes.find((option) => option === activity.outcome)
+      const channel = outreachChannels.find((option) => option === activity.channel)
+      const date = activity.date || prospectDate(new Date())
+      const note = clean(activity.note, 1000)
+      if (!outcome || !channel || !validProspectDate(date) || date > prospectDate(new Date())) {
+        return jsonError('invalid_activity', 400, 'Choose an outcome, a channel, and a date no later than today.')
+      }
+      if (outcome === 'Lost' && !note) return jsonError('invalid_activity', 400, 'Record why the prospect was lost.')
+      const latest = lastOutreach({ contact, due, history })
+      const logged = { id: crypto.randomUUID(), date, outcome, channel, note, contact }
+      history = [...history, logged].sort((a, b) => a.date.localeCompare(b.date))
+      if (!latest || date >= latest.date) {
+        if (outcome === 'Won' || outcome === 'Lost') {
+          status = 'Complete'
+          due = ''
+        } else if (status === 'Planned' || status === 'Complete') {
+          status = 'In progress'
+        }
+      }
+    }
+
     const supplierId = input.supplierId
     if (supplierId) {
       if (!isUuid(supplierId)) return jsonError('validation', 400, 'Select a data supplier.')
@@ -79,6 +125,7 @@ export async function POST(req: NextRequest) {
     const delivery = input.delivery === 'catalog' || input.delivery === 'infrastructure' ? input.delivery : 'licensed'
     details = {
       delivery,
+      followUp: { contact, due, history },
       supplierId: isUuid(supplierId) ? supplierId : '',
       specification: clean(input.specification, 2000), license: clean(input.license, 2000),
       quote: clean(input.quote, 2000),
@@ -96,14 +143,11 @@ export async function POST(req: NextRequest) {
   }
 
   const fields = { kind, name, status, details, next_step: clean(body.next_step, 1000), updated_at: new Date().toISOString() }
-  const { id, revision } = body
-  if (!isUuid(id) || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647) {
-    return jsonError('invalid_revision', 400)
-  }
   const save = revision > 0
     ? db.from(table).update({ ...fields, revision: revision + 1 }).eq('id', id).eq('kind', kind).eq('revision', revision)
     : db.from(table).upsert({ ...fields, id }, { onConflict: 'id', ignoreDuplicates: true })
   const { data, error } = await save.select(columns).maybeSingle()
+  if (error?.code === 'P0040') return jsonError('queue_full', 409, 'All 40 active places are in use. Pause or close a prospect before adding another.')
   if (error) return jsonError('save_failed', 500, 'Could not save the entry.')
   if (!data) return jsonError('conflict', 409, 'This entry already exists or has changed. Reload the page before editing it again.')
   return NextResponse.json({ entry: data })

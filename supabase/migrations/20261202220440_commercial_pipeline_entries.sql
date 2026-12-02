@@ -30,6 +30,6 @@ values
   ('growth', 'QGIS tutorial with a worked Africa GIS example', 'Planned',
    'Pick a task GIS users already search for, then publish a reproducible walkthrough with a tracked link.',
    '{"channel":"QGIS workflow tutorial","source":"GIS searches and tutorials","period":"","evidence":"","metrics":{}}'::jsonb, now() - interval '1 second'),
-  ('growth', 'University GIS practical', 'Planned',
+  ('growth', 'University GIS practical', 'Archived',
    'Pilot one practical with a GIS instructor and track cohort visits and first dataset use.',
    '{"channel":"Course lab workflow","source":"University GIS lab","period":"","evidence":"","metrics":{}}'::jsonb, now() - interval '2 seconds');
