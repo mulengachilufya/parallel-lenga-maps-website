@@ -16,6 +16,8 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import Link from 'next/link'
+import CommercialPipeline from '@/components/admin/CommercialPipeline'
 import { Loader2, Plus, Upload, Settings2, X } from 'lucide-react'
 import { SECTORS, SOURCES } from '@/lib/sales/playbook'
 import { AFRICAN_COUNTRIES, api, country, type Settings } from '@/lib/sales/client'
@@ -37,7 +39,13 @@ const TABS: { id: Tab; label: string }[] = [
 
 
 export default function SalesPageWrapper() {
-  return <Suspense fallback={<div className="py-24 flex justify-center"><Loader2 size={28} className="animate-spin text-gray-400" /></div>}><SalesPage /></Suspense>
+  return <Suspense fallback={<div className="py-24 flex justify-center"><Loader2 size={28} className="animate-spin text-gray-400" /></div>}><PipelineView /></Suspense>
+}
+
+function PipelineView() {
+  const params = useSearchParams()
+  if (params.get('view') === 'outreach' || params.has('tab')) return <SalesPage />
+  return <CommercialPipeline workspace="sales" />
 }
 
 function SalesPage() {
@@ -74,6 +82,7 @@ function SalesPage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 text-gray-900">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
+          <Link href="/admin/sales" className="mb-2 inline-block text-sm underline">Back to Sales</Link>
           <h1 className="text-2xl font-bold text-gray-900">Sales pipeline</h1>
           <p className="text-sm text-gray-500 mt-1">Who we are reaching out to, by email and on LinkedIn.</p>
         </div>
