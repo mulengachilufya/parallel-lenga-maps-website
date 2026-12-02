@@ -35,7 +35,7 @@ export type PassProduct = 'pass_1m' | 'pass_6m' | 'pass_12m'
 /** Prices in USD. Change a price HERE and every page, email and payment
  *  route follows. Longer passes are cheaper per month. */
 export const PASSES: Record<PassProduct, { months: number; price: number; label: string; note?: string }> = {
-  pass_1m:  { months: 1,  price: 5,  label: '1 month' },
+  pass_1m:  { months: 1,  price: 5,  label: '30 days' },
   pass_6m:  { months: 6,  price: 25, label: '6 months',  note: 'Save $5' },
   pass_12m: { months: 12, price: 45, label: '12 months', note: 'Save $15' },
 }

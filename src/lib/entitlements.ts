@@ -40,13 +40,25 @@ export interface Access {
   }
 }
 
+type ProfileAccess = {
+  plan?: string | null
+  plan_status?: string | null
+  plan_expires_at?: string | null
+  standalone_team_access?: boolean
+}
+
+export function effectivePlan(profile: ProfileAccess | null | undefined, hasPaidTeam: boolean): UserState {
+  if (hasPaidTeam) return 'team'
+  const personal = getUserState(profile?.plan, profile?.plan_status, profile?.plan_expires_at)
+  return personal === 'team' && !profile?.standalone_team_access ? 'free' : personal
+}
+
 export async function accessFor(db: SupabaseClient, userId: string, membership?: Membership | null): Promise<Access> {
   const [{ data: profile }, memberships] = await Promise.all([
     db.from('profiles').select('plan, plan_status, plan_expires_at, free_datasets, updates_until, standalone_team_access, org_id').eq('id', userId).maybeSingle(),
     listMemberships(db, userId),
   ])
   const m = membership === undefined ? memberships.find((item) => item.org_id === profile?.org_id) ?? memberships[0] : membership
-  const personalState = getUserState(profile?.plan, profile?.plan_status, profile?.plan_expires_at)
   const personal = cleanPicks(profile?.free_datasets)
   const plan = (m?.org.plan ?? 'paid') as 'paid' | 'free'
   const team = m ? {
@@ -54,9 +66,7 @@ export async function accessFor(db: SupabaseClient, userId: string, membership?:
     active: isOrgActive(m), picks: plan === 'free' ? await teamDatasets(db, m) : [], left: 0, seats: m.org.seat_count,
   } : null
 
-  const state = memberships.some(isPaidOrgActive) ? 'team'
-    : personalState === 'individual' ? 'individual'
-    : personalState === 'team' && profile?.standalone_team_access ? 'team' : 'free'
+  const state = effectivePlan(profile, memberships.some(isPaidOrgActive))
   const paid = state !== 'free'
   const updatesUntil: string | null = paid && state === 'individual' ? (profile?.updates_until ?? null) : null
   return {

@@ -138,7 +138,7 @@ export default function BankTransferPanel({ plan, product = 'pass_1m', amountLab
         </div>
 
         <h2 className="text-2xl sm:text-3xl font-black text-navy text-center tracking-tight mb-1.5">
-          Pay by card or bank transfer
+          Pay by bank transfer
         </h2>
         <p className="text-center text-sm text-gray-500 mb-7 max-w-sm mx-auto">
           We&apos;ll email your bank details and show them here. Transfer {amountLabel}, tap

@@ -31,8 +31,8 @@ interface UserRow {
   last_name:         string | null
   country:           string | null
   sector:            string | null
-  plan:              string | null
-  plan_status:       string | null
+  access_source:     string | null
+  access_expires_at: string | null
   effective_status:  EffectiveStatus
   created_at:        string
 }
@@ -48,7 +48,7 @@ type TabValue = 'all' | EffectiveStatus
 
 const TABS: { value: TabValue; label: string }[] = [
   { value: 'all',     label: 'All' },
-  { value: 'active',  label: 'Active' },
+  { value: 'active',  label: 'Has access' },
   { value: 'pending', label: 'Pending' },
   { value: 'free',    label: 'Free (no plan)' },
 ]
@@ -60,9 +60,9 @@ const STATUS_CHIP: Record<EffectiveStatus, string> = {
 }
 
 const STATUS_LABEL: Record<EffectiveStatus, string> = {
-  active:  'active',
-  pending: 'pending',
-  free:    'free',
+  active:  'Has access',
+  pending: 'Awaiting verification',
+  free:    'Free',
 }
 
 export default function AdminUsersPage() {
@@ -115,7 +115,7 @@ export default function AdminUsersPage() {
   const formattedSummary = useMemo(() => (
     [
       { label: 'Total',      value: summary.total,   color: 'text-navy' },
-      { label: 'Active',     value: summary.active,  color: 'text-green-700' },
+      { label: 'Has access',     value: summary.active,  color: 'text-green-700' },
       { label: 'Pending',    value: summary.pending, color: 'text-amber-700' },
       { label: 'Free',       value: summary.free,    color: 'text-gray-600' },
     ]
@@ -235,7 +235,7 @@ export default function AdminUsersPage() {
                   <th className="px-4 py-3 font-semibold">Name</th>
                   <th className="px-4 py-3 font-semibold">Country</th>
                   <th className="px-4 py-3 font-semibold">Sector</th>
-                  <th className="px-4 py-3 font-semibold">Plan</th>
+                  <th className="px-4 py-3 font-semibold">Access source</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold">Joined</th>
                 </tr>
@@ -253,9 +253,16 @@ export default function AdminUsersPage() {
                     <td className="px-4 py-3 text-gray-700">{u.country || <span className="text-gray-300">—</span>}</td>
                     <td className="px-4 py-3 text-gray-600 text-xs">{u.sector ? sectorLabel(u.sector) : <span className="text-gray-300">—</span>}</td>
                     <td className="px-4 py-3 text-gray-700">
-                      {u.plan
-                        ? <span className="capitalize font-semibold">{u.plan}</span>
-                        : <span className="text-gray-300">—</span>}
+                      {u.access_source ? (
+                        <>
+                          <span className="font-semibold">{u.access_source}</span>
+                          <span className="block text-xs text-gray-500">
+                            {u.access_expires_at
+                              ? `Ends ${new Date(u.access_expires_at).toLocaleDateString()}`
+                              : 'No expiry'}
+                          </span>
+                        </>
+                      ) : <span className="text-gray-300">—</span>}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${STATUS_CHIP[u.effective_status]}`}>
@@ -280,10 +287,8 @@ export default function AdminUsersPage() {
         </div>
 
         <p className="text-xs text-gray-400 mt-4">
-          Joins <code>profiles</code> with <code>auth.users</code> via the service role. Paid plans
-          last as long as the pass or term that was bought (<code>plan_expires_at</code>); accounts with no expiry date are grandfathered and permanent. To change someone&apos;s plan, edit
-          the profile row in Supabase SQL Editor or process a fresh payment via{' '}
-          <Link href="/admin/payments" className="text-primary font-semibold">/admin/payments</Link>.
+          Access includes granted passes, legacy access and team seats. See{' '}
+          <Link href="/admin/payments" className="text-primary font-semibold">Payments</Link> for verified purchases.
         </p>
       </div>
     </div>

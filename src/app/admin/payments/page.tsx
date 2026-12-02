@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, type FormEvent } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
@@ -67,39 +67,46 @@ export default function AdminPaymentsPage() {
   const canApprove = access.areas.includes('payments_approve')
   const [flash, setFlash] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null)
   const [testing, setTesting] = useState(false)
+  const [recordingSelar, setRecordingSelar] = useState(false)
 
-  /**
-   * Fire a test email through the same Web3Forms path real payments use.
-   * Surfaces the actual response (HTTP status + Web3Forms message) in the
-   * flash banner so the operator can diagnose silent failures without
-   * tailing Vercel logs.
-   */
+  async function recordSelar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    setRecordingSelar(true)
+    setFlash(null)
+    try {
+      const res = await fetch('/api/admin/payments/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify', selar: {
+          email: fields.get('email'), receipt: fields.get('receipt'), confirmed: fields.get('confirmed') === 'on',
+        } }),
+      })
+      const data = await res.json()
+      if (!res.ok) { setFlash({ kind: 'err', msg: data.error || 'Could not record the sale.' }); return }
+      form.reset()
+      setFlash({ kind: 'ok', msg: data.already ? 'This Selar sale was already recorded.' : 'Selar sale verified. Customer access was updated.' })
+      if (tab === 'verified') await load('verified')
+      else setTab('verified')
+    } catch {
+      setFlash({ kind: 'err', msg: 'Could not reach the payment server. Retry with the same Selar reference.' })
+    } finally {
+      setRecordingSelar(false)
+    }
+  }
+
   const sendTestEmail = async () => {
     setTesting(true)
     setFlash(null)
     try {
       const res = await fetch('/api/admin/test-notification', { method: 'POST' })
-      const json = await res.json()
-      // Build a debug suffix so the operator can see exactly which env var
-      // was picked up + the last 4 chars of the key in use. Crucial when
-      // diagnosing "I added the new env var and it's still failing" — lets
-      // them verify the redeploy actually took.
-      const dbg = json.key_source
-        ? ` [key source: ${json.key_source}${json.key_source === 'admin' ? ' (NEXT_PUBLIC_WEB3FORMS_KEY_ADMIN)' : ' (NEXT_PUBLIC_WEB3FORMS_KEY — fallback)'}, tail: ${json.key_tail}, length: ${json.key_length}]`
-        : ''
-      if (json.ok) {
-        setFlash({
-          kind: 'ok',
-          msg:  `Test email accepted by Web3Forms — check your inbox (and spam) within 30 seconds.${dbg}`,
-        })
-      } else {
-        setFlash({
-          kind: 'err',
-          msg:  `Test failed (${json.stage}, HTTP ${json.http_status ?? '?'}): ${json.error || json.web3forms_message || 'unknown'}. ${json.hint || ''}${dbg}`,
-        })
-      }
-    } catch (err) {
-      setFlash({ kind: 'err', msg: `Test failed — could not reach the test endpoint. ${String(err)}` })
+      const result = await res.json()
+      setFlash(res.ok && result.ok
+        ? { kind: 'ok', msg: 'Resend accepted the test. Check the payment inbox.' }
+        : { kind: 'err', msg: result.error || 'The payment test email failed.' })
+    } catch {
+      setFlash({ kind: 'err', msg: 'Could not reach the notification endpoint.' })
     } finally {
       setTesting(false)
     }
@@ -139,10 +146,10 @@ export default function AdminPaymentsPage() {
   useEffect(() => {
     if (authState !== 'ok') return
     const interval = setInterval(() => {
-      if (!actioning && !rejectingRef) load(tab)
+      if (!actioning && !rejectingRef && !recordingSelar) load(tab)
     }, 30_000)
     return () => clearInterval(interval)
-  }, [authState, tab, actioning, rejectingRef, load])
+  }, [authState, tab, actioning, rejectingRef, recordingSelar, load])
 
   const act = async (reference: string, action: 'verify' | 'reject', note?: string) => {
     setActioning(reference)
@@ -234,7 +241,7 @@ export default function AdminPaymentsPage() {
             <ArrowLeft size={14} />
             Back to dashboard
           </Link>
-          <h1 className="text-lg font-black text-navy">Manual payments</h1>
+          <h1 className="text-lg font-black text-navy">Payments</h1>
           <div className="flex items-center gap-3">
             {access.full && <button
               onClick={sendTestEmail}
@@ -257,6 +264,28 @@ export default function AdminPaymentsPage() {
       </header>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {canApprove && (
+          <details className="mb-5 rounded-xl border border-gray-200 bg-white p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-navy">Record a completed Selar sale</summary>
+            <form onSubmit={recordSelar} className="mt-3 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm text-gray-700">Selar buyer email
+                  <input className="mt-1 block w-full rounded-lg border px-3 py-2" type="email" name="email" required maxLength={254} />
+                </label>
+                <label className="text-sm text-gray-700">Selar order reference
+                  <input className="mt-1 block w-full rounded-lg border px-3 py-2" name="receipt" required maxLength={80} />
+                </label>
+              </div>
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input className="mt-1" type="checkbox" name="confirmed" required />
+                I verified that this buyer completed payment for the Lenga Maps US$5 pass in Selar Sales.
+              </label>
+              <button disabled={recordingSelar} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                {recordingSelar ? 'Recording…' : 'Record sale and activate access'}
+              </button>
+            </form>
+          </details>
+        )}
         {/* tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto">
           {TABS.map((t) => {

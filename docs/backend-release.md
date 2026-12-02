@@ -35,3 +35,11 @@ The lifecycle job retries unsent payment decisions and confirmed account-deletio
 Expired workspace upload reservations are released if R2 confirms the object was never written. Existing, unattached objects remain in storage and are reported in Ops for a retention decision.
 
 If an outreach draft shows an unconfirmed send, check the provider and activity log before reopening or sending that draft. The stored claim prevents a retry from sending the same email after an ambiguous provider response.
+
+## Selar payment confirmation without a webhook
+
+Selar collects the payment and issues its own sale confirmation. A Lenga Maps checkout alert only means that a signed-in buyer opened Selar. It arrives through Resend at most once per buyer per hour. Check the merchant's Selar Sales record for completed payment.
+
+In **Admin → Payments → Record a completed Selar sale**, enter the buyer's Lenga Maps account email and the unique order reference for the completed US$5 sale. The existing payment decision transaction records the sale and applies access. Retrying the same reference cannot grant a second pass. New 30-day passes start on approval or extend an existing active term by 30 days. The checkout continues to offer bank transfer as a fallback through the existing manual notification and approval flow.
+
+Apply the `account_order_hides` migration before deploying this release. Removing an old verified receipt from the buyer dashboard updates dashboard visibility only.

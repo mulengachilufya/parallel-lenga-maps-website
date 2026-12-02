@@ -5,14 +5,15 @@
  * (plan, plan_status) plus the email from auth.users - the piece the
  * Supabase Auth dashboard alone won't show side-by-side with their plan.
  *
- * Once-off model: no expiry, no trial. A user is just active, pending
- * (manual payment submitted, awaiting verification), or free (not paid).
+ * Reports current access and its source, including paid team seats.
  *
  * Auth: cookie session + ADMIN_EMAILS allow-list.
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createServerSupabase } from '@/lib/supabase-server'
+import { effectivePlan } from '@/lib/entitlements'
+import { isExpired } from '@/lib/pricing'
 import { accessFor, can } from '@/lib/staff'
 
 export const dynamic = 'force-dynamic'
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
   // complexity yet - re-run when the table tops 5k.
   const { data: profiles, error: profErr } = await service
     .from('profiles')
-    .select('id, full_name, first_name, last_name, country, sector, plan, plan_status, plan_expires_at, created_at')
+    .select('id, full_name, first_name, last_name, country, sector, plan, plan_status, plan_expires_at, standalone_team_access, created_at')
     .order('created_at', { ascending: false })
     .limit(2000)
   if (profErr) {
@@ -59,28 +60,55 @@ export async function GET(req: NextRequest) {
     (authList?.users ?? []).map((u) => [u.id, u.email ?? '']),
   )
 
-  // Decorate. A pass has an end date (plan_expires_at). The daily job flips
-  // plan_status to 'free' once it passes, but until it runs the account has
-  // already lost access (getUserState refuses expired plans), so the list
-  // shows 'free' the moment the date passes. No end date = access for good.
+  const [memberships, pending] = await Promise.all([
+    service.from('organization_members').select('user_id, organizations!inner(plan, status, access_expires_at)')
+      .eq('organizations.plan', 'paid').eq('organizations.status', 'active'),
+    service.from('manual_payments').select('user_id').eq('status', 'pending'),
+  ])
+  if (memberships.error || pending.error) {
+    console.error('[admin/users/list] access lookup failed', memberships.error, pending.error)
+    return NextResponse.json({ error: 'access lookup failed' }, { status: 500 })
+  }
+
+  const teamAccess = new Map<string, string | null>()
+  for (const membership of memberships.data ?? []) {
+    const org = Array.isArray(membership.organizations) ? membership.organizations[0] : membership.organizations
+    if (!org || org.plan !== 'paid' || org.status !== 'active' || isExpired(org.access_expires_at)) continue
+    const existing = teamAccess.get(membership.user_id)
+    const expiry = org.access_expires_at as string | null
+    if (existing === undefined || (existing !== null && (expiry === null || Date.parse(expiry) > Date.parse(existing)))) {
+      teamAccess.set(membership.user_id, expiry)
+    }
+  }
+  const pendingUsers = new Set((pending.data ?? []).map((payment) => payment.user_id))
   const rows = (profiles ?? []).map((p) => {
-    const email = emailById.get(p.id) ?? ''
-    const lapsed = !!p.plan_expires_at && new Date(p.plan_expires_at).getTime() <= Date.now()
-    const effective_status: 'active' | 'pending' | 'free' =
-      lapsed ? 'free' : (p.plan_status ?? 'free') as 'active' | 'pending' | 'free'
+    const teamSeat = teamAccess.has(p.id)
+    const plan = effectivePlan(p, teamSeat)
+    const personalPlan = effectivePlan(p, false)
+    const teamExpiry = teamAccess.get(p.id)
+    const personalExpiry = personalPlan === 'free' ? undefined : p.plan_expires_at
+    const expiry = teamExpiry === null || personalExpiry === null ? null
+      : teamExpiry && personalExpiry ? (Date.parse(teamExpiry) > Date.parse(personalExpiry) ? teamExpiry : personalExpiry)
+      : teamExpiry ?? personalExpiry ?? null
+    const accessSource = teamSeat ? (personalPlan === 'individual' ? 'Individual + team' : 'Team seat')
+      : plan === 'team' ? 'Legacy team access'
+      : plan === 'individual' ? (p.plan_expires_at ? 'Individual pass' : 'Legacy individual access')
+      : null
+    const effective_status = plan !== 'free' ? 'active' : pendingUsers.has(p.id) ? 'pending' : 'free'
 
     return {
-      id:               p.id,
-      email,
-      full_name:        p.full_name,
-      first_name:       p.first_name,
-      last_name:        p.last_name,
-      country:          p.country,
-      sector:           p.sector,
-      plan:             p.plan,
-      plan_status:      p.plan_status,
+      id: p.id,
+      email: emailById.get(p.id) ?? '',
+      full_name: p.full_name,
+      first_name: p.first_name,
+      last_name: p.last_name,
+      country: p.country,
+      sector: p.sector,
+      plan,
       effective_status,
-      created_at:       p.created_at,
+      access_source: accessSource,
+      access_expires_at: accessSource ? expiry : null,
+      created_at: p.created_at,
     }
   })
 
@@ -97,7 +125,7 @@ export async function GET(req: NextRequest) {
       (r.first_name || '').toLowerCase().includes(search) ||
       (r.last_name || '').toLowerCase().includes(search) ||
       (r.country || '').toLowerCase().includes(search) ||
-      (r.plan || '').toLowerCase().includes(search)
+      r.plan.includes(search) || (r.access_source || '').toLowerCase().includes(search)
     )
   }
 

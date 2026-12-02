@@ -18,17 +18,21 @@ export function computeGrant(payment: { plan: string; product: string | null; ac
   let changes: Record<string, unknown>
   let expiresAt: string | null
   if (isPassProduct(product)) {
-    const months = PASSES[product].months
+    const extend = (until?: string | null) => {
+      if (product !== 'pass_1m') return accessExpiry(until, PASSES[product].months)
+      const start = Math.max(Date.now(), Date.parse(until ?? '') || 0)
+      return new Date(start + 30 * 24 * 60 * 60 * 1000).toISOString()
+    }
     if (permanent && current?.plan === 'individual') {
       // Holds access for good (old licence). Never put an end date on it.
       // A pass buys more months of new datasets; with no limit already,
       // there is nothing to extend.
       expiresAt = null
       changes = current?.updates_until
-        ? { updates_until: accessExpiry(current.updates_until, months), pending_plan: null }
+        ? { updates_until: extend(current.updates_until), pending_plan: null }
         : { pending_plan: null }
     } else {
-      expiresAt = accessExpiry(currentExpiry, months)
+      expiresAt = extend(currentExpiry)
       changes = {
         plan: 'individual', standalone_team_access: false, ...(payment.account_type ? { account_type: payment.account_type } : {}), plan_status: 'active',
         plan_expires_at: expiresAt, expiry_reminder_sent_at: null, pending_plan: null,

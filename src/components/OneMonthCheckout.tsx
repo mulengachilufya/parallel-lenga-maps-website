@@ -5,6 +5,8 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { ArrowUpRight, Check, Loader2, LockKeyhole } from 'lucide-react'
 import { MastercardLogoIcon } from 'react-svg-credit-card-payment-icons'
+import BankTransferPanel from '@/components/BankTransferPanel'
+import { supabase } from '@/lib/supabase'
 import { DEFAULT_PASS, FREE_TEAM_SEATS, PASS_MONTH_PRICE, PLAN_CARD_UI } from '@/lib/pricing'
 
 const benefits = [
@@ -18,6 +20,19 @@ export default function OneMonthCheckout() {
   const router = useRouter()
   const [opening, setOpening] = useState<PaymentMethod | null>(null)
   const [error, setError] = useState('')
+  const [bankBuyer, setBankBuyer] = useState<{ email: string; name: string } | null>(null)
+
+  async function openBankTransfer() {
+    setError('')
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (!user?.email && (!authError || authError.name === 'AuthSessionMissingError')) {
+      router.push('/login?next=%2Fdashboard%2Fpayment')
+      return
+    }
+    if (!user?.email) { setError('Could not load bank transfer. Please try again.'); return }
+    const name = typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : ''
+    setBankBuyer({ email: user.email, name })
+  }
 
   async function openCheckout(method: PaymentMethod) {
     setOpening(method)
@@ -49,7 +64,7 @@ export default function OneMonthCheckout() {
       <header className="bg-[#0D2B45] px-5 pb-7 pt-8 text-center text-white sm:px-8">
         <h2 id="pass-title" className="text-lg font-semibold text-white">One-month pass</h2>
         <p className="mt-2 font-display text-5xl font-bold tracking-tight text-[#FFD15B]">US${PASS_MONTH_PRICE}</p>
-        <p className="mt-2 text-sm text-slate-200">One-time payment · one month of access</p>
+        <p className="mt-2 text-sm text-slate-200">One-time payment · 30 days of access</p>
       </header>
 
       <div className="px-4 pb-6 pt-5 text-center sm:px-7">
@@ -84,8 +99,21 @@ export default function OneMonthCheckout() {
           <LockKeyhole size={13} aria-hidden="true" /> Choose from available methods on Selar.
         </p>
         <p className="mt-2 text-xs leading-relaxed text-slate-600">
-          Access is usually updated within a few minutes of payment confirmation.
+          Use your Lenga Maps account email in Selar. We activate your pass after verifying the sale.
         </p>
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          {bankBuyer ? (
+            <>
+              <p className="mb-3 text-xs text-slate-600">If Selar already charged you, keep the receipt and wait for activation before paying again.</p>
+              <BankTransferPanel plan="individual" product={DEFAULT_PASS} amountLabel={`$${PASS_MONTH_PRICE} USD`}
+                userEmail={bankBuyer.email} userName={bankBuyer.name} />
+            </>
+          ) : (
+            <button type="button" className="text-sm font-semibold text-[#1E5F8E] underline" onClick={() => void openBankTransfer()}>
+              Having trouble with Selar? Pay by bank transfer
+            </button>
+          )}
+        </div>
       </div>
     </section>
   )

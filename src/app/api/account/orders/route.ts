@@ -7,8 +7,7 @@
  *                          (custom data, team quotes)
  *   DELETE { kind, id }  → cancel one:
  *       kind 'payment': pending or rejected ones are deleted. A verified
- *                       one is only hidden from their list (hidden_at,
- *                       migration 059): it is the receipt, and the plan stays.
+ *                       one is hidden separately from the payment record.
  *       kind 'quote':   any time. If we have not worked it yet, its copy in
  *                       the sales pipeline goes too; otherwise the pipeline
  *                       notes that they withdrew it.
@@ -34,7 +33,7 @@ async function me() {
 export async function GET() {
   const user = await me()
   if (!user) return NextResponse.json({ payments: [], instant: [], quotes: [] })
-  const [p, q, i] = await Promise.all([
+  const [p, q, i, hidden] = await Promise.all([
     service.from('manual_payments')
       .select('id, reference, plan, product, account_type, amount_usd, amount_zmw, currency, status, submitted_at, admin_note')
       .eq('user_id', user.id).is('hidden_at', null).order('submitted_at', { ascending: false }).limit(50),
@@ -46,8 +45,13 @@ export async function GET() {
     service.from('lenco_payments')
       .select('reference, product, amount_usd, channel, completed_at, created_at')
       .eq('user_id', user.id).eq('status', 'successful').order('created_at', { ascending: false }).limit(50),
+    service.from('account_order_hides').select('order_reference').eq('user_id', user.id),
   ])
-  return NextResponse.json({ payments: p.data ?? [], instant: i.data ?? [], quotes: q.data ?? [] })
+  if (p.error || hidden.error) return NextResponse.json({ error: 'Could not load payment history.' }, { status: 500 })
+  const hiddenRefs = new Set((hidden.data ?? []).map((row) => row.order_reference))
+  const payments = (p.data ?? []).filter((payment) => !hiddenRefs.has(payment.reference))
+  return NextResponse.json({ payments, instant: i.data ?? [], quotes: q.data ?? [] })
+
 }
 
 export async function DELETE(req: NextRequest) {
@@ -60,10 +64,11 @@ export async function DELETE(req: NextRequest) {
   if (body?.kind === 'payment') {
     const id = typeof body.id === 'string' || typeof body.id === 'number' ? String(body.id) : ''
     if (!/^\d+$/.test(id) && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return gone()
-    const { data: row } = await service.from('manual_payments').select('id, status').eq('id', id).eq('user_id', user.id).maybeSingle()
+    const { data: row } = await service.from('manual_payments').select('id, reference, status').eq('id', id).eq('user_id', user.id).maybeSingle()
     if (!row) return gone()
     if (row.status === 'verified') {
-      const { error } = await service.from('manual_payments').update({ hidden_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id)
+      const { error } = await service.from('account_order_hides')
+        .upsert({ user_id: user.id, order_reference: row.reference }, { onConflict: 'user_id,order_reference', ignoreDuplicates: true })
       if (error) return NextResponse.json({ error: 'remove_failed', message: 'Could not remove. Try again.' }, { status: 500 })
       return NextResponse.json({ ok: true })
     }
