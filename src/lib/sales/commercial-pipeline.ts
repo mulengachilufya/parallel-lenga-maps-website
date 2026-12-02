@@ -1,3 +1,5 @@
+import type { Delivery } from './resilience-research'
+
 export const titles = {
   growth: 'Individual growth',
   deal: 'Commercial data deals',
@@ -33,6 +35,7 @@ export type Growth = {
 export type Pledge = { buyer: string; confirmedTerms: string }
 export type Deal = {
   supplierId: string
+  delivery?: Delivery
   specification: string
   license: string
   quote: string
@@ -61,7 +64,7 @@ export type Entry<K extends Kind = Kind> = K extends Kind
 const defaults: Details = {
   growth: { channel: '', source: '', period: '', evidence: '', metrics: {} },
   deal: {
-    supplierId: '', specification: '', license: '', quote: '', supplierCost: null,
+    supplierId: '', delivery: 'licensed', specification: '', license: '', quote: '', supplierCost: null,
     deliveryCost: null, buyerPrice: null, targetMargin: null, sampleApproved: false,
     distributionApproved: false, pledges: [],
   },
@@ -74,7 +77,16 @@ export function newDraft<K extends Kind>(kind: K): Draft<K> {
 }
 
 export function dealTerms(deal: Deal) {
-  return JSON.stringify([deal.supplierId, deal.specification.trim(), deal.license.trim(), deal.quote.trim(), deal.buyerPrice])
+  const terms = [deal.supplierId, deal.specification.trim(), deal.license.trim(), deal.quote.trim(), deal.buyerPrice]
+  if (deal.delivery && deal.delivery !== 'licensed') terms.push(deal.delivery)
+  return JSON.stringify(terms)
+}
+
+export function hasDealTerms(deal: Deal) {
+  const supplierRequired = (deal.delivery ?? 'licensed') === 'licensed'
+  return (!supplierRequired || !!deal.supplierId) && Boolean(
+    deal.specification.trim() && deal.license.trim() && deal.quote.trim() && (deal.buyerPrice ?? 0) > 0,
+  )
 }
 
 export function dealSummary(deal: Deal) {
@@ -99,6 +111,6 @@ export function dealSummary(deal: Deal) {
     profit: cost === null || !price ? null : (revenue - cost) / 100,
     margin: cost === null || !revenue ? null : (revenue - cost) / revenue * 100,
     ready: minimum !== null && confirmed >= minimum && deal.sampleApproved &&
-      deal.distributionApproved && Boolean(deal.supplierId && deal.specification.trim() && deal.license.trim() && deal.quote.trim()),
+      deal.distributionApproved && hasDealTerms(deal),
   }
 }

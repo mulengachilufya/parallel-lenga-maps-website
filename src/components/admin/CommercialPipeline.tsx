@@ -1,10 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '@/lib/sales/client'
+import { type Delivery, type ResearchBrief } from '@/lib/sales/resilience-research'
+import ResilienceResearch, { DistributionSources } from './ResilienceResearch'
 import {
-  dealSummary, dealTerms, growthMetrics, newDraft, statuses, titles, workspaceKinds,
+  dealSummary, dealTerms, growthMetrics, hasDealTerms, newDraft, statuses, titles, workspaceKinds,
   type Deal, type Entry, type Growth, type Kind, type Status, type Workspace,
 } from '@/lib/sales/commercial-pipeline'
 
@@ -52,19 +54,20 @@ function GrowthFields({ growth, set }: { growth: Growth; set: (value: Growth) =>
       <TextField label="Measurement period" value={growth.period} onChange={(period) => set({ ...growth, period })} />
     </div>
     <TextField label="Observations and evidence" value={growth.evidence} onChange={(evidence) => set({ ...growth, evidence })} max={4000} multiline />
-    <fieldset className="rounded-lg bg-slate-50 p-4">
-      <legend className="px-1 text-sm font-semibold">Measured results</legend>
-      <p className="mb-3 text-sm text-gray-600">Enter counts for this experiment and period. Leave unknown counts blank.</p>
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {growthMetrics.map(([key, label]) => <NumberField key={key} label={label} value={growth.metrics[key] ?? null} whole
-          max={Number.MAX_SAFE_INTEGER} onChange={(value) => set({ ...growth, metrics: { ...growth.metrics, [key]: value ?? undefined } })} />)}
-      </div>
-    </fieldset>
   </>
 }
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const stages = ['Dataset scope', 'Supplier terms', 'Buyer pledges', 'Purchase review']
+const stageLabels = {
+  catalog: ['Buyer decision', 'Catalog sample and rights', 'Buyer commitments', 'Delivery review'],
+  licensed: ['Dataset scope', 'Supplier terms', 'Buyer pledges', 'Purchase review'],
+  infrastructure: ['Owner and workflow', 'Inputs and service terms', 'Buyer approval', 'Delivery review'],
+}
+const deliveryLabels = {
+  catalog: 'Existing dataset or analysis',
+  licensed: 'Specialist data from a supplier',
+  infrastructure: 'Recurring data infrastructure',
+}
 const economics = [
   ['supplierCost', 'Supplier cost (USD)'], ['deliveryCost', 'Preparation and delivery (USD)'],
   ['buyerPrice', 'Price per buyer (USD)'], ['targetMargin', 'Target gross margin (%)'],
@@ -73,8 +76,16 @@ const economics = [
 function DealFields({ deal, set, suppliers }: { deal: Deal; set: (value: Deal) => void; suppliers: Supplier[] }) {
   const terms = dealTerms(deal)
   const summary = dealSummary(deal)
-  const termsComplete = !!(deal.supplierId && deal.specification.trim() && deal.license.trim() && deal.quote.trim() && (deal.buyerPrice ?? 0) > 0)
+  const termsComplete = hasDealTerms(deal)
+  const delivery = deal.delivery ?? 'licensed'
+  const stages = stageLabels[delivery]
   return <>
+    <Label text="Delivery model">
+      <select className={field} value={delivery}
+        onChange={(event) => set({ ...deal, delivery: event.target.value as Delivery, sampleApproved: false, distributionApproved: false })}>
+        {Object.entries(deliveryLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+    </Label>
     <ol aria-label="Deal value chain" className="grid gap-2 sm:grid-cols-4">
       {stages.map((stage, index) => (
         <li key={stage} className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-[#0D2B45]">
@@ -82,10 +93,10 @@ function DealFields({ deal, set, suppliers }: { deal: Deal; set: (value: Deal) =
         </li>
       ))}
     </ol>
-    <TextField label="Dataset scope and acceptance criteria" value={deal.specification} max={2000} multiline
+    <TextField label={delivery === 'infrastructure' ? "Workflow, refresh schedule and acceptance criteria" : "Dataset scope and acceptance criteria"} value={deal.specification} max={2000} multiline
       onChange={(specification) => set({ ...deal, specification, sampleApproved: false, distributionApproved: false })} />
     <div className="grid gap-4 sm:grid-cols-2">
-      <Label text="Data supply partner">
+      <Label text={delivery === 'licensed' ? "Data supply partner" : "Data supply partner (if needed)"}>
         <select className={field} value={deal.supplierId}
           onChange={(event) => set({ ...deal, supplierId: event.target.value, sampleApproved: false, distributionApproved: false })}>
           <option value="">Select a supplier</option>
@@ -94,12 +105,14 @@ function DealFields({ deal, set, suppliers }: { deal: Deal; set: (value: Deal) =
           </option>)}
         </select>
       </Label>
-      <TextField label="Supplier quote and conditions" value={deal.quote} max={2000} multiline onChange={(quote) => set({ ...deal, quote, sampleApproved: false, distributionApproved: false })} />
+      <TextField label={delivery === 'catalog' ? 'Delivery quote and assumptions' :
+        delivery === 'infrastructure' ? 'Setup price, recurring fees and service term' : 'Supplier quote and conditions'} value={deal.quote} max={2000} multiline onChange={(quote) => set({ ...deal, quote, sampleApproved: false, distributionApproved: false })} />
     </div>
-    <TextField label="Buyer license and supplier redistribution terms" value={deal.license} max={2000} multiline
+    <TextField label="Buyer license and data-use terms" value={deal.license} max={2000} multiline
       onChange={(license) => set({ ...deal, license, distributionApproved: false })} />
+    {delivery === 'infrastructure' && <p className="text-sm text-gray-600">Use the same service term for costs and per-buyer revenue. Include hosting, updates and support in delivery costs.</p>}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {economics.map(([key, label]) => <NumberField key={key} label={label} value={deal[key]}
+      {economics.map(([key, label]) => <NumberField key={key} label={key === 'supplierCost' && delivery !== 'licensed' ? 'External data costs (USD)' : label} value={deal[key]}
         max={key === 'targetMargin' ? 99.99 : undefined} onChange={(value) => set({ ...deal, [key]: value })} />)}
     </div>
     <div className="flex flex-wrap gap-4 text-sm">
@@ -129,7 +142,7 @@ function DealFields({ deal, set, suppliers }: { deal: Deal; set: (value: Deal) =
         onClick={() => set({ ...deal, pledges: [...deal.pledges, { buyer: '', confirmedTerms: '' }] })}>Add buyer</button>
     </div>
     <div className="rounded-lg bg-slate-50 p-4 text-sm" aria-live="polite">
-      <p className="font-semibold">{summary.ready ? 'Ready for purchase review' : 'Purchase conditions pending'}</p>
+      <p className="font-semibold">{summary.ready ? (delivery === 'licensed' ? 'Ready for purchase review' : 'Ready for delivery review') : 'Review conditions pending'}</p>
       <dl className="mt-2 grid gap-2 sm:grid-cols-4">
         <div><dt>Confirmed buyers</dt><dd className="font-semibold">{summary.confirmed}</dd></div>
         <div><dt>Buyers needed at target margin</dt><dd className="font-semibold">{summary.minimum ?? '—'}</dd></div>
@@ -144,18 +157,20 @@ function EntrySummary({ entry }: { entry: Entry }) {
   if (entry.kind === 'growth') return <>
     <p className="text-sm font-medium text-gray-700">{[entry.details.channel, entry.details.source, entry.details.period].filter(Boolean).join(' · ')}</p>
     {entry.details.evidence && <p className="text-sm text-gray-600 whitespace-pre-wrap">{entry.details.evidence}</p>}
-    <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-      {growthMetrics.map(([key, label]) => <div key={key}>
-        <dt className="text-gray-600">{label}</dt><dd className="font-semibold">{entry.details.metrics[key]?.toLocaleString() ?? '—'}</dd>
-      </div>)}
-    </dl>
+    {growthMetrics.some(([key]) => entry.details.metrics[key] !== undefined) && (
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+        {growthMetrics.filter(([key]) => entry.details.metrics[key] !== undefined).map(([key, label]) => <div key={key}>
+          <dt className="text-gray-600">{label}</dt><dd className="font-semibold">{entry.details.metrics[key]?.toLocaleString()}</dd>
+        </div>)}
+      </dl>
+    )}
   </>
   if (entry.kind === 'deal') {
     const summary = dealSummary(entry.details)
     return <p className="text-sm text-gray-600">
       {summary.confirmed} confirmed {summary.confirmed === 1 ? 'buyer' : 'buyers'}
       {summary.minimum !== null && ` · ${summary.minimum} needed at target margin`}
-      {summary.ready ? ' · Ready for purchase review' : ''}
+      {summary.ready && ((entry.details.delivery ?? 'licensed') === 'licensed' ? ' · Ready for purchase review' : ' · Ready for delivery review')}
     </p>
   }
   return entry.details.agreement && <p className="text-sm text-gray-600 whitespace-pre-wrap">{entry.details.agreement}</p>
@@ -178,6 +193,12 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
     return () => { active = false }
   }, [workspace])
 
+  const editorHeading = useRef<HTMLLegendElement>(null)
+  const editorId = editor?.id
+  useEffect(() => {
+    if (editorId) editorHeading.current?.focus()
+  }, [editorId])
+
   async function save(draft: Entry) {
     setBusy(true)
     setSaveError('')
@@ -191,6 +212,31 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
       setSaveError(error instanceof Error ? error.message : 'Could not save the entry.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  function openBrief(brief: ResearchBrief) {
+    const saved = payload?.entries.find((entry) => entry.id === brief.entryId)
+    const base = {
+      id: brief.entryId, revision: 0, name: brief.organization, next_step: brief.next,
+    }
+    setSaveError('')
+    if (saved) setEditor(saved)
+    else if (brief.kind === 'deal') {
+      const draft = newDraft('deal')
+      setEditor({
+        ...draft, ...base,
+        name: `${brief.organization} · ${brief.sector}`,
+        details: {
+          ...draft.details, delivery: brief.delivery,
+          specification: [brief.decision, brief.data, brief.gap, `Research: ${brief.source}`].join('\n\n'),
+        },
+      })
+    } else {
+      setEditor({
+        ...newDraft(brief.kind), ...base,
+        details: { contact: brief.contact, agreement: [brief.data, brief.gap, brief.source].join('\n\n') },
+      })
     }
   }
 
@@ -215,10 +261,11 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
     </div>
     {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
     {!payload && !loadError && <p role="status" className="text-sm text-gray-600">Loading pipeline…</p>}
+    {payload && kind === 'growth' && <DistributionSources />}
     {editor && <form className="rounded-xl border bg-white p-5"
       onSubmit={(event) => { event.preventDefault(); if (!busy) void save(editor) }}>
       <fieldset disabled={busy} className="space-y-4">
-        <legend className="px-1 font-semibold">{editor.revision > 0 ? `Edit ${editor.name || 'entry'}` : metadata.add}</legend>
+        <legend ref={editorHeading} tabIndex={-1} className="scroll-mt-24 px-1 font-semibold">{editor.revision > 0 ? `Edit ${editor.name || 'entry'}` : metadata.add}</legend>
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
           <TextField label={metadata.name} value={editor.name} required onChange={(name) => setEditor({ ...editor, name })} />
           <Label text="Status">
@@ -246,6 +293,8 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
         </div>
       </fieldset>
     </form>}
+    {payload && kind !== 'growth' && <ResilienceResearch kind={kind} entries={payload.entries}
+      disabled={!!editor} onOpen={openBrief} />}
     {payload && <label className="inline-flex items-center gap-2 text-sm text-gray-600">
       <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> Show archived
     </label>}

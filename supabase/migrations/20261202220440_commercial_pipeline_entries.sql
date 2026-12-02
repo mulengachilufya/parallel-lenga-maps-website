@@ -19,7 +19,7 @@ grant select, insert, update on public.commercial_pipeline_entries to service_ro
 insert into public.commercial_pipeline_entries (kind, name, status, next_step, details, updated_at)
 values
   ('growth', 'QGIS plugin announcement in LinkedIn GIS groups', 'In progress',
-   'Run a QGIS workflow post with a tagged link. Record site visits, signup and dataset use, then reconcile verified Selar purchases where attribution is available.',
+   'Publish a QGIS dry-spell mapping walkthrough in GIS groups. Give each group its own tagged link so its site traffic can be compared.',
    '{
       "channel": "QGIS plugin",
       "source": "LinkedIn GIS groups",
