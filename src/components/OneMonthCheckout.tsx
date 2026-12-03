@@ -84,7 +84,7 @@ export default function OneMonthCheckout() {
           <LockKeyhole size={13} aria-hidden="true" /> Choose from available methods on Selar.
         </p>
         <p className="mt-2 text-xs leading-relaxed text-slate-600">
-          Access is usually updated within a few minutes of payment confirmation.
+          Use your Lenga Maps email on Selar so your purchase can be matched to your account.
         </p>
       </div>
     </section>

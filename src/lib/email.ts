@@ -529,7 +529,7 @@ The Lenga Maps team`
   }
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 }
 
@@ -568,7 +568,7 @@ Reply in the workspace: ${cta}`
 
 // ── Payments ────────────────────────────────────────────────────────────────
 
-// Where manual-payment admin alerts go. Falls back to the quote notify
+// Where payment admin alerts go. Falls back to the quote notify
 // address, then the founder inbox.
 export const PAYMENT_NOTIFY_EMAIL =
   process.env.PAYMENT_NOTIFY_EMAIL || QUOTE_NOTIFY_EMAIL

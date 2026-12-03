@@ -234,7 +234,7 @@ export default function AdminPaymentsPage() {
             <ArrowLeft size={14} />
             Back to dashboard
           </Link>
-          <h1 className="text-lg font-black text-navy">Manual payments</h1>
+          <h1 className="text-lg font-black text-navy">Manual payment history</h1>
           <div className="flex items-center gap-3">
             {access.full && <button
               onClick={sendTestEmail}

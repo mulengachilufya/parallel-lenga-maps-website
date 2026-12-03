@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { logEvent } from '@/lib/ops/log'
 import { createClient } from '@supabase/supabase-js'
 import { createServerSupabase } from '@/lib/supabase-server'
+import { manualCheckoutUnavailable } from '@/lib/payments/manual-checkout'
 import { DEFAULT_PASS, SELF_SERVE_PLAN_ORDER, isPassProduct, type TierSlug } from '@/lib/pricing'
 import { BANK_DETAILS, bankReferenceFor } from '@/lib/bank-details'
 import { sendEmail, bankTransferDetailsEmail, bankTransferExpectedAdminEmail } from '@/lib/email'
@@ -27,6 +28,9 @@ const lastSent = new Map<string, number>()
 const THROTTLE_MS = 15_000
 
 export async function POST(req: NextRequest) {
+  const unavailable = manualCheckoutUnavailable()
+  if (unavailable) return unavailable
+
   const supabase = await createServerSupabase()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user?.email) {

@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { randomUUID } from 'crypto'
 import { createServerSupabase } from '@/lib/supabase-server'
+import { manualCheckoutUnavailable } from '@/lib/payments/manual-checkout'
 import { getDownloadUrl } from '@/lib/r2'
 import { DEFAULT_PASS, INDIVIDUAL_PRODUCTS, PASSES, PLANS, isPassProduct, type IndividualProduct, type TierSlug } from '@/lib/pricing'
 import { sendEmail, paymentSubmittedAdminEmail, PAYMENT_NOTIFY_EMAIL, type PaymentSubmittedFields } from '@/lib/email'
@@ -64,6 +65,9 @@ async function notifyWhatsApp(message: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const unavailable = manualCheckoutUnavailable()
+  if (unavailable) return unavailable
+
   const supabase = await createServerSupabase()
   // getUser() (verified) not getSession() (cookie-trusting). Security audit
   // 2026-06-18: getSession lets a forged `sub` submit a payment as another

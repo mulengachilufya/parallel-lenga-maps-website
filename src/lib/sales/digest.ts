@@ -6,7 +6,7 @@
 //      least one project exists).
 //   2. Accounts whose people started (or joined) a free team get linked to
 //      it and move to "On the free plan".
-//   3. The owners get one short email: what is due today, who replied and
+//   3. When requested, the owners get an email: what is due today, who replied and
 //      is waiting on us, new free teams, and deals going cold.
 //      Nothing due, nothing sent.
 
@@ -19,7 +19,7 @@ const DAY = 86400_000
 
 function esc(s: string) { return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)) }
 
-export async function runSalesJob(): Promise<Record<string, unknown>> {
+export async function runSalesJob({ sendDigest = false } = {}): Promise<Record<string, unknown>> {
   const { data: accounts, error } = await db.from('sales_accounts').select('*').eq('pipeline', 'sales').limit(5000)
   if (error) throw new Error(`sales_accounts: ${error.message}`)
   const rows = (accounts ?? []) as (AccountRow & { stage_changed_at: string; next_step_due: string | null })[]
@@ -39,7 +39,9 @@ export async function runSalesJob(): Promise<Record<string, unknown>> {
     }
   }
 
-  // 2. The morning list.
+  if (!sendDigest) return { acquired: acquired.length, free_teams: newFree.length, sent: false }
+
+  // 2. The optional morning list.
   const today = todayIso()
   const { data: tasks } = await db.from('sales_tasks').select('account_id, title, due_on').is('done_at', null).lte('due_on', today).order('due_on')
   const byId = new Map(rows.map((r) => [r.id, r]))
