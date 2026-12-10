@@ -3,7 +3,7 @@ import type { Delivery } from './resilience-research'
 
 export const titles = {
   growth: 'Individual growth',
-  deal: 'Commercial data deals',
+  deal: 'Commercial opportunities',
   supply: 'Data supply partners',
   adoption: 'Adoption partners',
 } as const
@@ -11,7 +11,7 @@ export const titles = {
 export type Kind = keyof typeof titles
 export type Workspace = 'sales' | 'partners'
 export const workspaceKinds = {
-  sales: ['growth', 'deal'],
+  sales: ['deal'],
   partners: ['supply', 'adoption'],
 } as const satisfies Record<Workspace, readonly Kind[]>
 

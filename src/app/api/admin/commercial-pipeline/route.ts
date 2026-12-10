@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
       if (supplier.error) return jsonError('supplier_lookup_failed', 500)
       if (!supplier.data) return jsonError('validation', 400, 'Select an existing data supplier.')
     }
-    const delivery = input.delivery === 'catalog' || input.delivery === 'infrastructure' ? input.delivery : 'licensed'
+    const delivery = input.delivery === 'catalog' || input.delivery === 'infrastructure' || input.delivery === 'project' ? input.delivery : 'licensed'
     details = {
       delivery,
       followUp: { contact, due, history },

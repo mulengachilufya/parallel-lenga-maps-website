@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/sales/client'
 import {
-  briefs, linkedinAnalytics, outreachDraft, pluginPage, regionalOutlooks, researchDate,
+  briefs, linkedinAnalytics, outreachDraft, pluginPage, researchDate,
   type ResearchBrief,
 } from '@/lib/sales/resilience-research'
+import { prospectDate } from '@/lib/sales/prospect-follow-up'
 import type { Entry } from '@/lib/sales/commercial-pipeline'
 
 const endpoint = '/api/admin/commercial-pipeline/research'
@@ -46,8 +47,9 @@ function DealGuide() {
   return <details className="rounded-xl border bg-white p-4">
     <summary className="cursor-pointer font-semibold">How to qualify and structure a deal</summary>
     <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-gray-700">
-      <li><strong>Start with the decision owner.</strong> Find a current project, contract or recurring expense before outreach. Ask who owns the budget, what the incumbent covers and what has to be delivered by when. Use the latest local outlook to ask where the risk matters.</li>
+      <li><strong>Start with the decision owner.</strong> Find a published request or a buyer-confirmed statement of work. Check the funding, eligibility, submission deadline and acceptance criteria.</li>
       <li><strong>Test your catalog first.</strong> Match geography, time range, spatial resolution and updates. Verify terms and try a sample against the buyer’s normal method. Quote a scoped, paid delivery when the existing layers are sufficient.</li>
+      <li><strong>Assemble the delivery team.</strong> Decide whether Lenga Maps can qualify as prime, join a bid, or own a defined subcontract. Confirm local specialists, equipment access, permissions, field costs and who signs off the result.</li>
       <li><strong>Price the data gap.</strong> Ask the custodian or provider for a representative sample and conditional quote. Confirm raw and derived sharing rights, territory, named users and quote expiry. Return to the buyer with written acceptance criteria, price and a conditional commitment. Review sufficient commitments before purchasing.</li>
       <li><strong>Quote infrastructure when the workflow repeats.</strong> Agree who supplies inputs, validates updates and gets access. Specify the format or API, refresh frequency, failure handling, uptime, data ownership, exit/export and the acceptance test. Separate setup and recurring service fees and calculate margin over a common term.</li>
       <li><strong>Choose the agreement after scope.</strong> A paid buyer needs a pilot statement of work or purchase order. A supplier needs written data-use or redistribution terms. For recurring adoption with an institutional sponsor, use an MOU to record roles, deliverables, timing and review. Get the relevant data and commercial terms in their own agreement.</li>
@@ -96,8 +98,8 @@ function BriefDetail({ brief }: { brief: ResearchBrief }) {
         {brief.contactSite && <> <a className={sourceLink} href={brief.contactSite}>Contact page</a></>}</dd></div>
     </dl>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={action} disabled={checkingInbox}
-        onClick={() => void checkInbox()}>{checkingInbox ? 'Looking for inbox…' : 'Find public organization inbox'}</button>
+      {!brief.opportunity && <button type="button" className={action} disabled={checkingInbox}
+        onClick={() => void checkInbox()}>{checkingInbox ? 'Looking for inbox…' : 'Find public organization inbox'}</button>}
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {checkingCatalog && <p className="text-sm" role="status">Checking {country}’s catalog…</p>}
@@ -142,41 +144,42 @@ export default function ResilienceResearch({ kind, entries, disabled, fullQueue,
   onOpen: (brief: ResearchBrief) => void
 }) {
   const matches = briefs.filter((brief) => brief.kind === kind)
-  const ranked = matches.filter((brief) => brief.spend || brief.id === 'planet')
+  const ranked = matches.filter((brief) => brief.opportunity || brief.id === 'planet')
   const earlier = matches.filter((brief) => !ranked.includes(brief))
 
   function card(brief: ResearchBrief) {
     const saved = entries.some((entry) => entry.id === brief.entryId)
+    const due = brief.opportunity?.deadline
+    const expired = !!due && due < prospectDate(new Date())
+    const status = expired ? 'Deadline passed' : brief.opportunity?.status ?? brief.priority
     return <article key={brief.id} className="rounded-xl border bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-gray-600">{[brief.priority, brief.region, brief.sector].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs font-medium text-gray-600">{[status, brief.region, brief.sector].filter(Boolean).join(' · ')}</p>
           <h3 className="font-semibold">{brief.organization}</h3>
         </div>
-        <button type="button" className={action} disabled={disabled || (fullQueue && !saved)} onClick={() => onOpen(brief)}>
+        <button type="button" className={action} disabled={disabled || ((fullQueue || expired) && !saved)} onClick={() => onOpen(brief)}>
           {saved ? 'Edit saved entry' : kind === 'deal' ? 'Review for active queue' : 'Start partner from brief'}
         </button>
       </div>
-      {brief.spend && <p className="mt-2 text-sm text-gray-700"><strong>Buying evidence</strong> · {brief.spend}</p>}
-      <p className="mt-2 text-sm text-gray-700">{brief.reason} <a className={sourceLink} href={brief.source}>Organization source</a></p>
+      {brief.opportunity && <p className="mt-2 text-sm text-gray-700">
+        {brief.opportunity.route}{due && <> <strong>Published deadline</strong> · {due}</>}
+      </p>}
+      {brief.spend && <p className="mt-2 text-sm text-gray-700"><strong>Funding evidence</strong> · {brief.spend}</p>}
+      <p className="mt-2 text-sm text-gray-700">{brief.reason} <a className={sourceLink} href={brief.source}>{brief.opportunity ? 'Official notice' : 'Organization source'}</a></p>
       <ResearchDetails brief={brief} />
     </article>
   }
 
   return <section aria-label="El Niño research" className="space-y-3">
     <div>
-      <h2 className="text-lg font-bold">{kind === 'deal' ? 'El Niño prospect research' : 'Partner research'}</h2>
-      <p className="mt-1 text-sm text-gray-600">
-        Researched {researchDate}. Compare the forecast at the buyer’s location with an actual purchasing decision.{' '}
-        {regionalOutlooks.map(({ label, url }, index) => <span key={label}>
-          {index > 0 && ' · '}<a className={sourceLink} href={url}>{label}</a>
-        </span>)}
-      </p>
+      <h2 className="text-lg font-bold">{kind === 'deal' ? 'Published buyer requests' : 'Partner research'}</h2>
+      {kind === 'deal' && <p className="mt-1 text-sm text-gray-600">Checked {researchDate}. Confirm current deadlines and eligibility with the procurer before committing a bid.</p>}
     </div>
     <DealGuide />
     {ranked.map(card)}
     {earlier.length > 0 && <details className="rounded-xl border bg-white p-4">
-      <summary className="cursor-pointer text-sm font-semibold">Earlier research ({earlier.length})</summary>
+      <summary className="cursor-pointer text-sm font-semibold">Background research ({earlier.length})</summary>
       <div className="mt-3 space-y-3">{earlier.map(card)}</div>
     </details>}
   </section>

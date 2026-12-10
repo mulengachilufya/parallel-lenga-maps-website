@@ -1,7 +1,8 @@
+import { fundedOpportunities } from './funded-opportunities'
 import { regionalProspects } from './regional-prospects'
 
 export type ResearchKind = 'deal' | 'supply' | 'adoption'
-export type Delivery = 'catalog' | 'licensed' | 'infrastructure'
+export type Delivery = 'catalog' | 'licensed' | 'infrastructure' | 'project'
 
 export type ResearchBrief = {
   id: string
@@ -12,6 +13,7 @@ export type ResearchBrief = {
   region?: string
   catalogCountry?: string
   spend?: string
+  opportunity?: { status: 'Open notice' | 'Verify deadline' | 'Watchlist'; deadline?: string; route: string }
   contact: string
   contactSite?: string
   source: string
@@ -34,9 +36,10 @@ export const regionalOutlooks = [
 ]
 export const pluginPage = 'https://plugins.qgis.org/plugins/qgis_dataset_catalog/'
 export const linkedinAnalytics = 'https://www.linkedin.com/help/linkedin/answer/a701208'
-export const researchDate = '3 December 2026'
+export const researchDate = '10 December 2026'
 
 export const briefs: readonly ResearchBrief[] = [
+  ...fundedOpportunities,
   ...regionalProspects,
   {
     id: 'zambia-sugar', entryId: '5f10d5aa-6c39-4fa2-a67c-000000000001', kind: 'deal', organization: 'Zambia Sugar', sector: 'Agriculture and irrigation',

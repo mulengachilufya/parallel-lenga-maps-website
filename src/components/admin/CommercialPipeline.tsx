@@ -21,7 +21,7 @@ const secondary = 'rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-s
 
 const info = {
   growth: { description: 'Track where GIS users discover Lenga Maps and what they do on the way to a $5 purchase.', add: 'Add experiment', name: 'Experiment name' },
-  deal: { description: 'Plan a specialist dataset deal from supplier quote to confirmed buyer pledges.', add: 'Add data deal', name: 'Deal name' },
+  deal: { description: 'Track funded GIS, remote sensing, mapping, data infrastructure and AI intelligence work.', add: 'Add opportunity', name: 'Opportunity name' },
   supply: { description: 'Providers of specialist data with terms for licensing and redistribution.', add: 'Add data supplier', name: 'Provider name' },
   adoption: { description: 'Organizations that adopt Lenga Maps in a recurring workflow, course, or formal agreement.', add: 'Add adoption partner', name: 'Organization name' },
 }
@@ -64,11 +64,13 @@ const stageLabels = {
   catalog: ['Buyer decision', 'Catalog sample and rights', 'Buyer commitments', 'Delivery review'],
   licensed: ['Dataset scope', 'Supplier terms', 'Buyer pledges', 'Purchase review'],
   infrastructure: ['Owner and workflow', 'Inputs and service terms', 'Buyer approval', 'Delivery review'],
+  project: ['Buyer brief', 'Delivery team and inputs', 'Bid or agreement', 'Delivery review'],
 }
 const deliveryLabels = {
   catalog: 'Existing dataset or analysis',
   licensed: 'Specialist data from a supplier',
   infrastructure: 'Recurring data infrastructure',
+  project: 'End-to-end project delivery',
 }
 const economics = [
   ['supplierCost', 'Supplier cost (USD)'], ['deliveryCost', 'Preparation and delivery (USD)'],
@@ -95,7 +97,7 @@ function DealFields({ deal, set, suppliers }: { deal: Deal; set: (value: Deal) =
         </li>
       ))}
     </ol>
-    <TextField label={delivery === 'infrastructure' ? "Workflow, refresh schedule and acceptance criteria" : "Dataset scope and acceptance criteria"} value={deal.specification} max={2000} multiline
+    <TextField label={delivery === 'infrastructure' ? 'Workflow, refresh schedule and acceptance criteria' : 'Deliverables and acceptance criteria'} value={deal.specification} max={2000} multiline
       onChange={(specification) => set({ ...deal, specification, sampleApproved: false, distributionApproved: false })} />
     <div className="grid gap-4 sm:grid-cols-2">
       <Label text={delivery === 'licensed' ? "Data supply partner" : "Data supply partner (if needed)"}>
@@ -108,7 +110,8 @@ function DealFields({ deal, set, suppliers }: { deal: Deal; set: (value: Deal) =
         </select>
       </Label>
       <TextField label={delivery === 'catalog' ? 'Delivery quote and assumptions' :
-        delivery === 'infrastructure' ? 'Setup price, recurring fees and service term' : 'Supplier quote and conditions'} value={deal.quote} max={2000} multiline onChange={(quote) => set({ ...deal, quote, sampleApproved: false, distributionApproved: false })} />
+        delivery === 'infrastructure' ? 'Setup price, recurring fees and service term' :
+        delivery === 'project' ? 'Bid price, subcontractors and commercial assumptions' : 'Supplier quote and conditions'} value={deal.quote} max={2000} multiline onChange={(quote) => set({ ...deal, quote, sampleApproved: false, distributionApproved: false })} />
     </div>
     <TextField label="Buyer license and data-use terms" value={deal.license} max={2000} multiline
       onChange={(license) => set({ ...deal, license, distributionApproved: false })} />
@@ -229,11 +232,16 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
       const draft = newDraft('deal')
       setEditor({
         ...draft, ...base,
+        status: brief.opportunity?.status === 'Watchlist' ? 'Paused' : draft.status,
         name: `${brief.organization} · ${brief.sector}`,
         details: {
           ...draft.details, delivery: brief.delivery,
           followUp: { contact: brief.contact, due: '', history: [] },
-          specification: [brief.decision, brief.data, brief.spend, brief.gap, `Research: ${brief.source}`].join('\n\n'),
+          specification: [
+            brief.decision, brief.data, brief.spend, brief.gap, brief.opportunity?.route,
+            brief.opportunity?.deadline && `Published deadline: ${brief.opportunity.deadline}`,
+            `Research: ${brief.source}`,
+          ].filter(Boolean).join('\n\n'),
         },
       })
     } else {
@@ -270,13 +278,13 @@ export default function CommercialPipeline({ workspace }: { workspace: Workspace
       <h1 className="text-2xl font-bold">{workspace === 'sales' ? 'Sales pipeline' : 'Partnerships'}</h1>
       <Link href={`/admin/${workspace}?view=outreach`} className="text-sm font-medium text-[#0D2B45] underline">Outreach history</Link>
     </header>
-    <nav aria-label="Pipeline views" className="flex flex-wrap gap-2 border-b">
+    {workspace === 'partners' && <nav aria-label="Pipeline views" className="flex flex-wrap gap-2 border-b">
       {workspaceKinds[workspace].map((option) => <button key={option} type="button" aria-pressed={kind === option}
         disabled={!!editor} onClick={() => setKind(option)}
         className={`border-b-2 px-3 py-2 text-sm font-semibold disabled:opacity-60 ${kind === option ? 'border-[#0D2B45] text-[#0D2B45]' : 'border-transparent text-gray-600'}`}>
         {titles[option]}
       </button>)}
-    </nav>
+    </nav>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-gray-600">{metadata.description}</p>
       {payload && !editor && <button type="button" className={primary} disabled={fullQueue} onClick={() => { setSaveError(''); setEditor({ ...newDraft(kind), id: crypto.randomUUID(), revision: 0 }) }}>{metadata.add}</button>}

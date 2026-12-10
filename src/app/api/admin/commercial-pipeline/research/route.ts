@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
   if (!brief || (check !== 'catalog' && check !== 'inbox')) return jsonError('unknown_check', 400)
   if (!can(access, brief.kind === 'deal' ? 'sales' : 'partners')) return jsonError('forbidden', 403)
   if (check === 'inbox') {
+    if (brief.opportunity) return NextResponse.json({ email: null, pages: 0 })
     const { email, pages } = await emailFromSite(new URL(brief.contactSite ?? brief.source).origin)
     return NextResponse.json({ email, pages })
   }
