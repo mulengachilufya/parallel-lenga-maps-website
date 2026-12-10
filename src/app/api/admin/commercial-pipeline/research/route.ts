@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { findDataset, listFilesForDataset } from '@/lib/api-datasets'
 import { emailFromSite } from '@/lib/sales/find-emails'
-import { readQgisRelease } from '@/lib/sales/qgis-distribution'
-import { briefs, pluginPage } from '@/lib/sales/resilience-research'
+import { qgisRepositoryRelease } from '@/lib/qgis-repository'
+import { briefs } from '@/lib/sales/resilience-research'
 import { jsonError } from '@/lib/sales/server'
 import { can, currentAccess } from '@/lib/staff'
 
@@ -12,12 +12,7 @@ export async function GET(req: NextRequest) {
   const check = searchParams.get('check')
   if (check === 'qgis') {
     if (!can(access, 'sales')) return jsonError('forbidden', 403)
-    let release = null
-    try {
-      const page = await fetch(pluginPage, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(5000) })
-      if (page.ok) release = readQgisRelease(await page.text())
-    } catch { /* The source can be unavailable independently of the pipeline. */ }
-    return NextResponse.json({ release })
+    return NextResponse.json({ release: await qgisRepositoryRelease() })
   }
 
   const brief = briefs.find(({ id }) => id === searchParams.get('id'))

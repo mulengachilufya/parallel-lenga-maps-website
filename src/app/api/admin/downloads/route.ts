@@ -4,7 +4,7 @@
  * Admin-only. Summarises download_events for the admin Downloads page:
  * totals against the previous period, a per-day series, the top datasets,
  * countries, people and teams, where downloads came from (website, bundle,
- * API) and paying against free accounts. format=csv returns every row in
+ * API, QGIS) and paying against free accounts. format=csv returns every row in
  * the period instead.
  *
  * "Paying" is the account's status today (an active individual plan, or a
@@ -15,6 +15,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createServerSupabase } from '@/lib/supabase-server'
+import { qgisRepositoryRelease } from '@/lib/qgis-repository'
 import { accessFor, can } from '@/lib/staff'
 
 export const dynamic = 'force-dynamic'
@@ -72,6 +73,7 @@ export async function GET(req: NextRequest) {
   const now = new Date()
   const from = days ? new Date(now.getTime() - days * DAY) : null
 
+  const pluginRelease = sp.get('format') === 'csv' ? null : qgisRepositoryRelease()
   let rows: Row[]
   try { rows = await fetchRows(from, now) }
   catch (error) {
@@ -144,10 +146,11 @@ export async function GET(req: NextRequest) {
       paid: rows.filter(isPaid).length,
       free: rows.filter((r) => !isPaid(r)).length,
     },
+    qgisPlugin: await pluginRelease,
     perDay: [...perDay.entries()].map(([date, count]) => ({ date, count })),
     datasets:  top(rows, (r) => r.dataset_name ?? r.dataset_slug),
     countries: top(rows, (r) => r.country),
-    sources:   top(rows, (r) => r.source ?? 'website', 4),
+    sources:   top(rows, (r) => r.source ?? 'website'),
     teams:     top(rows, (r) => (r.org_id ? orgNames.get(r.org_id) ?? null : null)),
     people:    [...people.values()].sort((a, b) => b.count - a.count).slice(0, 15),
     recent:    rows.slice(0, 40).map((r) => ({

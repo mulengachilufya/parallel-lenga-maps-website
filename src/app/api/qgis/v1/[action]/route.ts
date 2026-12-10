@@ -8,6 +8,7 @@ import { LULC_CLASSES } from '@/lib/worldcover-legend'
 import { objectMetadata } from '@/lib/r2'
 import { COUNTRIES, isValidCountry } from '@/lib/countries'
 import { callerAccess, signDatasetFile } from '@/lib/dataset-access'
+import { logDownload } from '@/lib/download-log'
 import { canDownload, type Access } from '@/lib/entitlements'
 import { savePicks } from '@/lib/free-picks'
 import { FREE_PICKABLE, PASS_MONTH_PRICE, planCtaHref, type DatasetSlug } from '@/lib/pricing'
@@ -296,6 +297,14 @@ export async function POST(req: NextRequest, { params }: Context) {
       signDatasetFile(file.r2_key, { expiresIn: 900 }),
       sidecarKey && sidecar?.ContentLength ? signDatasetFile(sidecarKey, { expiresIn: 900 }) : null,
     ])
+    await logDownload(dbClient(), {
+      userId: caller.user.id,
+      dataset: dataset.id,
+      country: file.country_name,
+      source: 'qgis',
+      bytes: object.ContentLength,
+      format: file.file_format,
+    })
     return json({ download_url: downloadUrl, bytes: object.ContentLength,
       sidecar_url: sidecarUrl, sidecar_bytes: sidecar?.ContentLength,
       legend: dataset.id === 'lulc' ? LULC_CLASSES : undefined })

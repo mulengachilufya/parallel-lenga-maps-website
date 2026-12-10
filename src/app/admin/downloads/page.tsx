@@ -3,16 +3,18 @@
 /**
  * /admin/downloads — how many files leave Lenga, which ones, and who takes
  * them. Reads /api/admin/downloads (download_events: website, dashboard
- * bundle, API). Period picker, totals against the previous period, a daily
+ * bundle, API, QGIS). Period picker, totals against the previous period, a daily
  * chart, top lists, recent downloads and a CSV export.
  */
 import { useEffect, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
+import { pluginPage } from '@/lib/sales/resilience-research'
 
 interface Count { label: string; count: number }
 interface Data {
   period: { days: number | null }
   totals: { downloads: number; previous: number | null; people: number; teams: number; bytes: number; paid: number; free: number }
+  qgisPlugin: { version: string; downloads: number } | null
   perDay: { date: string; count: number }[]
   datasets: Count[]; countries: Count[]; sources: Count[]; teams: Count[]
   people: { name: string; email: string; count: number; paid: boolean }[]
@@ -20,7 +22,7 @@ interface Data {
 }
 
 const PERIODS = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['all', 'All time']] as const
-const SOURCE: Record<string, string> = { website: 'Website, one country', bundle: 'Dashboard, all of Africa', api: 'API, one country', api_bundle: 'API, whole dataset' }
+const SOURCE: Record<string, string> = { website: 'Website, one country', bundle: 'Dashboard, all of Africa', api: 'API, one country', api_bundle: 'API, whole dataset', qgis: 'QGIS plugin' }
 const NAVY = '#0D2B45'
 
 const fmtBytes = (n: number) => n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.round(n / 1024 ** 2)} MB`
@@ -59,13 +61,14 @@ function TopList({ title, rows, empty }: { title: string; rows: Count[]; empty: 
 
 function DailyChart({ series }: { series: Data['perDay'] }) {
   const [hover, setHover] = useState<number | null>(null)
-  const max = Math.max(1, ...series.map((d) => d.count))
+  const peak = Math.max(0, ...series.map((d) => d.count))
+  const max = Math.max(1, peak)
   const h = hover !== null ? series[hover] : null
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
       <div className="mb-3 flex items-baseline justify-between">
         <h2 className="text-sm font-bold text-navy">Downloads per day</h2>
-        <p className="text-xs text-gray-500 tabular-nums">{h ? `${fmtDay(h.date)}: ${h.count} download${h.count === 1 ? '' : 's'}` : `Peak ${max} in a day`}</p>
+        <p className="text-xs text-gray-500 tabular-nums">{h ? `${fmtDay(h.date)}: ${h.count} download${h.count === 1 ? '' : 's'}` : `Peak ${peak} in a day`}</p>
       </div>
       <div className="relative">
         <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-gray-200" />
@@ -117,7 +120,7 @@ export default function AdminDownloadsPage() {
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-navy">Downloads</h1>
-            <p className="mt-1 text-sm text-gray-500">Every file taken from Lenga: website, dashboard bundles and the API.</p>
+            <p className="mt-1 text-sm text-gray-500">Dataset activity from the website, dashboard, API and QGIS.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5">
@@ -141,12 +144,23 @@ export default function AdminDownloadsPage() {
         {data && t && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <Tile label="Downloads" value={String(t.downloads)} note={change} />
+              <Tile label="Dataset downloads" value={String(t.downloads)} note={change} />
               <Tile label="People" value={String(t.people)} note={`${t.teams} team${t.teams === 1 ? '' : 's'}`} />
               <Tile label="Paying accounts" value={String(t.paid)} note={`${t.free} by free accounts`} />
-              <Tile label="Data handed out" value={t.bytes ? fmtBytes(t.bytes) : 'n/a'} note="Bundles and API only; website sizes are not recorded" />
+              <Tile label="Data handed out" value={t.bytes ? fmtBytes(t.bytes) : 'n/a'} note="Recorded file sizes for bundles, API and QGIS" />
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+              <div>
+                <h2 className="text-sm font-bold text-navy">QGIS plugin downloads</h2>
+                <p className="mt-1 text-sm text-gray-700">{data.qgisPlugin
+                  ? `${data.qgisPlugin.downloads.toLocaleString()} repository downloads since release of version ${data.qgisPlugin.version}`
+                  : 'Repository count currently unavailable.'}</p>
+                <p className="mt-1 text-xs text-gray-500">Plugin package downloads are separate from dataset activity and use the repository’s release total.</p>
+              </div>
+              <a href={pluginPage} className="text-sm font-medium text-navy underline">QGIS repository</a>
+            </div>
+            <p className="text-xs text-gray-500">QGIS dataset activity counts signed download links issued to users.</p>
             <DailyChart series={data.perDay} />
 
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">

@@ -9,7 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { datasetMeta } from '@/lib/teams'
 
-export type DownloadSource = 'website' | 'bundle' | 'api' | 'api_bundle'
+export type DownloadSource = 'website' | 'bundle' | 'api' | 'api_bundle' | 'qgis'
 
 export async function logDownload(
   service: SupabaseClient,
