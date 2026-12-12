@@ -12,7 +12,7 @@ import { USE_CASES } from '@/lib/use-cases'
 const navLinks: { href: string; label: string; menu?: boolean }[] = [
   { href: '/about-us', label: 'About Us' },
   { href: '/pricing', label: 'Pricing' },
-  { href: '/projects', label: 'For Teams' },
+  { href: '/projects', label: 'Team Workspace' },
   { href: '/use-cases', label: 'Use cases', menu: true },
   { href: '/datasets', label: 'Download GIS Data' },
   { href: '/request-data', label: 'Request Data' },
@@ -127,7 +127,7 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Links */}
-          <div className="hidden lg:flex items-center gap-10">
+          <div className="hidden lg:flex items-center gap-5 xl:gap-8">
             {navLinks.map((link) => link.menu ? (
               <div key={link.label} className="relative" onMouseEnter={() => setCasesOpen(true)} onMouseLeave={() => setCasesOpen(false)}>
                 <button type="button" aria-expanded={casesOpen} aria-haspopup="menu" onClick={() => setCasesOpen((o) => !o)}

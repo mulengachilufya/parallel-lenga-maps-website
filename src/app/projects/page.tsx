@@ -1,414 +1,58 @@
-'use client'
-
-import { useEffect, useRef, useState } from 'react'
-import Image from 'next/image'
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import {
-  Users, Globe2, Layers,
-  CheckCircle2, Droplets,
-  Mountain, Building2, FlaskConical, ShieldCheck, Sparkles,
-  ChevronDown,
-} from 'lucide-react'
-import { TEAM_TIER_TITLE } from '@/lib/teams'
+import { ArrowDown, ArrowRight, UserRoundPlus } from 'lucide-react'
+import Footer from '@/components/Footer'
 import { FREE_DATASET_LIMIT, FREE_TEAM_SEATS } from '@/lib/pricing'
+import { TEAM_TIER_TITLE } from '@/lib/teams'
+import WorkspaceDemo from './WorkspaceDemo'
+import styles from './workspace-landing.module.css'
 
-const NAVY = '#0D2B45'
-const GOLD = '#F5B800'
-
-const IMG = {
-  hero:    'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=2000&q=80&auto=format&fit=crop',
-  water:   '/images/branding/beautiful-african-women-having-fun-while-fetching-water.jpg',
-  ngo:     '/images/branding/african-kids-enjoying-life.jpg',
-  forest:  '/images/branding/forest.jpg',
-  soil:    '/images/branding/soil.jpg',
-  logo:    '/images/branding/logo.png',
+export const metadata: Metadata = {
+  title: TEAM_TIER_TITLE,
+  description: 'Build a shared GIS map, pin comments, record voice notes and review project history in Lenga Maps.',
 }
-
-// The full 15 — what the glowing banner advertises and what the
-// pricing block dataset chips render. Colors picked from the existing
-// catalogue palette in src/lib/supabase.ts so chips read as Lenga datasets,
-// not generic tags.
-const ALL_DATASETS: { name: string; color: string }[] = [
-  { name: 'Administrative Boundaries', color: '#3B6D11' },
-  { name: 'Transboundary Aquifers',    color: '#155E75' },
-  { name: 'Drought Index (SPI-12)',    color: '#B45309' },
-  { name: 'Rainfall & Climate',        color: '#185FA5' },
-  { name: 'Protected Areas',           color: '#115E59' },
-  { name: 'Watershed Boundaries',      color: '#0E7490' },
-  { name: 'Population & Settlements',  color: '#7C2D12' },
-  { name: 'River Networks',            color: '#1D4ED8' },
-  { name: 'Roads & Infrastructure',    color: '#52525B' },
-  { name: 'Temperature',               color: '#9F1239' },
-  { name: 'HydroRIVERS',               color: '#0369A1' },
-  { name: 'Land Use / Land Cover',     color: '#15803D' },
-  { name: 'Lakes',                     color: '#0284C7' },
-  { name: 'Soil Classification',       color: '#78350F' },
-  { name: 'Wetlands & Floodplains',    color: '#155E63' },
-]
 
 export default function ProjectsPage() {
-  const [isTeamMember, setIsTeamMember] = useState(false)
-  const pricingRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    // If the visitor already belongs to a provisioned team, surface the door
-    // to their workspace instead of selling them what they already have.
-    fetch('/api/team', { cache: 'no-store' })
-      .then((r) => { if (r.ok) setIsTeamMember(true) })
-      .catch(() => {})
-  }, [])
-
-
   return (
     <>
-      {/* Local styles: copies the main /pricing card font metrics
-          (48px price, 13px tracked uppercase label, 12.5px dataset rows)
-          and adds the glowing-banner animation. */}
-      <style>{`
-        @keyframes lengaGlow {
-          0%, 100% { box-shadow: 0 0 0 1px rgba(245,184,0,0.5), 0 0 30px rgba(245,184,0,0.35), 0 0 60px rgba(245,184,0,0.18); }
-          50%      { box-shadow: 0 0 0 1px rgba(245,184,0,0.8), 0 0 45px rgba(245,184,0,0.6),  0 0 90px rgba(245,184,0,0.30); }
-        }
-        @keyframes lmBob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 6px); } }
-        .lm-scroll-cue { animation: lmBob 1.8s ease-in-out infinite; }
-        .lm-glow {
-          animation: lengaGlow 3.2s ease-in-out infinite;
-        }
-        .lm-card {
-          text-decoration: none;
-          display: flex;
-          flex-direction: column;
-          min-height: 560px;
-          border-radius: 16px;
-          padding: 1.75rem 1.5rem 1.75rem;
-          transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
-        }
-        .lm-card:hover {
-          transform: translateY(-6px);
-          filter: brightness(1.02);
-          box-shadow: 0 14px 36px rgba(13,43,69,0.18);
-        }
-        .lm-featured {
-          /* Subtle gold halo on the popular block. */
-          box-shadow: 0 8px 28px rgba(13,43,69,0.18), 0 0 0 2px rgba(245,184,0,0.5);
-        }
-        .lm-featured:hover {
-          box-shadow: 0 18px 44px rgba(13,43,69,0.25), 0 0 0 2px rgba(245,184,0,0.7);
-        }
-        .lm-name {
-          font-size: 13px; font-weight: 500; letter-spacing: 0.08em;
-          text-transform: uppercase; margin-bottom: 0.5rem;
-        }
-        .lm-price-row {
-          display: flex; align-items: baseline; gap: 8px; margin-bottom: 0.5rem; flex-wrap: wrap;
-        }
-        .lm-price { font-size: 48px; line-height: 1; font-weight: 400; }
-        .lm-period { font-size: 13px; }
-        .lm-seats { font-size: 17px; font-weight: 700; margin: 0; }
-        .lm-instead { font-size: 13px; opacity: 0.8; }
-        .lm-blurb { font-size: 13px; line-height: 1.5; margin: 0.5rem 0 1.1rem; }
-        .lm-divider { height: 0.5px; opacity: 0.2; margin: 0 0 1rem; }
-        .lm-feat-label {
-          font-size: 11px; font-weight: 500; letter-spacing: 0.06em;
-          text-transform: uppercase; margin-bottom: 0.6rem;
-        }
-        .lm-feat-row {
-          font-size: 12.5px; padding: 3px 0;
-          display: flex; align-items: flex-start; gap: 7px; line-height: 1.4;
-        }
-        .lm-cta {
-          margin-top: auto; padding-top: 1.25rem;
-        }
-        .lm-cta-btn {
-          width: 100%; padding: 11px 0; border-radius: 10px;
-          font-size: 13px; font-weight: 600; cursor: pointer;
-          border: none; transition: filter 0.18s ease;
-        }
-        .lm-cta-btn:hover { filter: brightness(1.06); }
-        @media (max-width: 920px) {
-          .lm-grid { grid-template-columns: 1fr !important; }
-          .lm-card { min-height: 0 !important; }
-        }
-      `}</style>
-
-      {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden text-white" style={{ background: NAVY }}>
-        <Image
-          src={IMG.hero} alt="Earth seen from orbit at night"
-          fill priority sizes="100vw"
-          className="object-cover"
-        />
-        {/* Light top so the satellite shows; left scrim for legibility;
-            bottom hard-cut so we hand off cleanly to the white pricing band. */}
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(13,43,69,0.15) 0%, rgba(13,43,69,0.30) 55%, rgba(13,43,69,0.92) 92%, #0D2B45 100%)' }} />
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg, rgba(13,43,69,0.65) 0%, rgba(13,43,69,0.25) 45%, rgba(13,43,69,0) 70%)' }} />
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-24">
-          <span
-            className="font-display text-[0.95rem] font-bold tracking-[0.14em] uppercase mb-5 block"
-            style={{ color: GOLD }}
-          >
-            Lenga Maps for Teams
-          </span>
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-[4.25rem] font-bold leading-[1.05] max-w-3xl">
-            {TEAM_TIER_TITLE}
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-white/85">
-            One workspace for your whole GIS team. Every dataset we publish, across all
-            54 African countries, with a shared download history your teammates can
-            actually trust: who pulled which layer, for which country, in which
-            coordinate system and format.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-4">
-            <button
-              onClick={() => pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-bold transition-transform hover:-translate-y-0.5"
-              style={{ background: GOLD, color: '#1a1200' }}
-            >
-              What is included <ChevronDown size={16} />
-            </button>
-            {isTeamMember && (
-              <Link
-                href="/team"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/40 px-7 py-3.5 text-sm font-semibold text-white hover:border-[#F5B800]/80 hover:bg-white/5 transition-colors"
-              >
-                Open your team workspace
+      <section className={styles.hero} aria-labelledby="workspace-title">
+        <div className={styles.heroContent}>
+          <div className={styles.intro}>
+            <h1 id="workspace-title" className="font-display">{TEAM_TIER_TITLE}</h1>
+            <p>Build a shared GIS map. Pin field observations, send voice notes, and keep a record of every map change.</p>
+            <div className={styles.actions}>
+              <Link href="/workspace" className={styles.primary}>
+                Open workspace <ArrowRight size={17} aria-hidden="true" />
               </Link>
-            )}
+              <a href="#team-plans" className={styles.secondary}>Team access <ArrowDown size={15} aria-hidden="true" /></a>
+            </div>
+          </div>
+
+          <WorkspaceDemo />
+        </div>
+      </section>
+
+      <section id="team-plans" className={styles.plans} aria-labelledby="team-plans-title">
+        <div className={styles.planContent}>
+          <div className={styles.planIntro}>
+            <UserRoundPlus size={29} strokeWidth={1.6} aria-hidden="true" />
+            <div>
+              <h2 id="team-plans-title" className="font-display">Bring a teammate</h2>
+              <p>A free team has {FREE_TEAM_SEATS} seats. Each person chooses {FREE_DATASET_LIMIT} datasets, and you can use the combined selections in shared projects.</p>
+            </div>
+          </div>
+          <div className={styles.planActions}>
+            <Link href="/workspace" className={styles.darkButton}>Start a free team <ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link href="/contact-us" className={styles.planLink}>Ask about a larger team</Link>
           </div>
         </div>
-        {/* Scroll cue: the hero fills the screen, so show there is more below. */}
-        <button
-          onClick={() => pricingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          className="lm-scroll-cue absolute bottom-5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 text-white/80 hover:text-white"
-          aria-label="Scroll to what is included"
-        >
-          <span className="text-[11px] font-semibold tracking-[0.18em] uppercase">What is included</span>
-          <ChevronDown size={22} />
-        </button>
-      </section>
-
-      {/* ── Pricing (WHITE) — main /pricing font + glowing dataset banner ─ */}
-      <div ref={pricingRef} style={{ scrollMarginTop: 80 }}>
-        <PricingSection />
-      </div>
-
-      {/* ── Industries (FULL-BLEED, home-page style) ───────────────── */}
-      <IndustriesSection />
-
-      {/* ── GIS facts (dark, condensed text block) ───────────────────── */}
-      <section style={{ background: NAVY }} className="text-white">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-          <span
-            className="font-display text-[0.95rem] font-bold tracking-[0.14em] uppercase mb-4 block"
-            style={{ color: GOLD }}
-          >
-            For your GIS lead
-          </span>
-          <h2 className="font-display text-3xl sm:text-4xl font-bold">Data that won&apos;t start arguments.</h2>
-          <ul className="mt-7 space-y-4 text-[15px] leading-relaxed text-white/85">
-            <li className="flex gap-3"><Globe2 size={18} className="shrink-0 mt-0.5" style={{ color: GOLD }} /><span><strong className="text-white">One CRS, stated everywhere.</strong> Every layer ships in EPSG:4326 (WGS84) and the workspace shows the CRS on every download record, because projection mismatches are how team GIS projects quietly fall apart.</span></li>
-            <li className="flex gap-3"><Layers size={18} className="shrink-0 mt-0.5" style={{ color: GOLD }} /><span><strong className="text-white">Formats teams actually use.</strong> Shapefile, GeoJSON and KML for vectors; GeoTIFF for rasters; QGIS symbology included where it helps.</span></li>
-            <li className="flex gap-3"><CheckCircle2 size={18} className="shrink-0 mt-0.5" style={{ color: GOLD }} /><span><strong className="text-white">Country-complete coverage.</strong> Each dataset is clipped, validated and packaged per country, all 54, islands included.</span></li>
-            <li className="flex gap-3"><Users size={18} className="shrink-0 mt-0.5" style={{ color: GOLD }} /><span><strong className="text-white">Sources you can cite.</strong> geoBoundaries, HydroSHEDS, ESA WorldCover, CHIRPS, WorldPop, ISRIC, OpenStreetMap, with attribution preserved for your reports.</span></li>
-          </ul>
+        <div className={styles.related}>
+          <Link href="/team">Manage members and downloads <ArrowRight size={15} aria-hidden="true" /></Link>
+          <Link href="/datasets">Browse GIS data <ArrowRight size={15} aria-hidden="true" /></Link>
+          <Link href="/use-cases">Explore GIS use cases <ArrowRight size={15} aria-hidden="true" /></Link>
         </div>
       </section>
-
+      <Footer />
     </>
-  )
-}
-
-// ── Pricing section ───────────────────────────────────────────────────────
-// WHITE background. Mirrors the main /pricing card font metrics (inline
-// styles, 48px price, 13px tracked uppercase label). Logo + tracked label
-// at top; glowing "ALL 15 DATASETS" banner above the cards so the catalogue
-// is impossible to miss. Three term cards: monthly, 3 months (cream) and
-// 1 year (navy, featured).
-
-function PricingSection() {
-  return (
-    <section style={{ background: '#FAFAF7' }}>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-
-        {/* Logo + label */}
-        <div className="flex flex-col items-center text-center">
-          <Image
-            src={IMG.logo} alt="Lenga Maps" width={56} height={56}
-            className="mb-5" priority unoptimized
-          />
-          <span
-            className="font-display text-[0.95rem] font-bold tracking-[0.14em] uppercase mb-4"
-            style={{ color: '#854F0B' }}
-          >
-            For teams
-          </span>
-          <h2 className="font-display" style={{ fontSize: '48px', fontWeight: 700, lineHeight: 1.08, color: NAVY, margin: '0 0 1rem' }}>
-            A shared GIS workspace.
-          </h2>
-          <p style={{ fontSize: '17px', color: '#444', margin: 0, maxWidth: '580px', lineHeight: 1.5 }}>
-            Create maps together and keep track of the datasets your team works with.
-          </p>
-        </div>
-
-        {/* ── Glowing ALL 15 DATASETS banner ─────────────────────────── */}
-        <div
-          className="lm-glow mt-12 rounded-2xl"
-          style={{ background: 'linear-gradient(135deg, #0D2B45 0%, #102f4e 50%, #0a2238 100%)', padding: '1.5rem 1.5rem 1.25rem' }}
-        >
-          <div className="flex items-center justify-center gap-2 mb-3.5">
-            <Sparkles size={16} style={{ color: GOLD }} />
-            <span className="text-[0.72rem] font-extrabold tracking-[0.22em] uppercase" style={{ color: GOLD }}>
-              Explore the Lenga Maps catalogue
-            </span>
-            <Sparkles size={16} style={{ color: GOLD }} />
-          </div>
-          <p className="text-center text-sm mb-4" style={{ color: 'rgba(255,255,255,0.78)' }}>
-            Across all 54 African countries — boundaries, hydrology, climate, land, soils, infrastructure, more.
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            {ALL_DATASETS.map((d) => (
-              <span
-                key={d.name}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium"
-                style={{
-                  background: 'rgba(255,255,255,0.07)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  color: 'rgba(255,255,255,0.92)',
-                }}
-              >
-                <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: d.color, boxShadow: `0 0 6px ${d.color}` }} />
-                {d.name}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-8 max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white px-6 py-5">
-          <div>
-            <p className="font-bold text-gray-900">Try it free with your team</p>
-            <p className="text-sm text-gray-600 mt-1">
-              A free team gets the full project workspace for {FREE_TEAM_SEATS} people and {FREE_DATASET_LIMIT} datasets you choose, with no end date.
-              Your team can keep its projects in one shared workspace.
-            </p>
-          </div>
-          <Link href="/team?start=free" className="shrink-0 rounded-xl px-5 py-2.5 text-sm font-bold text-white" style={{ background: NAVY }}>
-            Start a free team
-          </Link>
-        </div>
-
-
-      </div>
-    </section>
-  )
-}
-
-// ── Industries — home-page photo style ────────────────────────────────────
-// Free-floating, large (h-[480px]), full-bleed photos in a 2×2 grid.
-// Mirrors the home page's Orbit×Ground treatment: gold rule + uppercase
-// tracked label, big white headline, body copy, subtle gradient.
-
-function IndustriesSection() {
-  const rows: { img: string; alt: string; eyebrow: string; title: string; body: string }[][] = [
-    [
-      {
-        img: IMG.water, alt: 'Women collecting water',
-        eyebrow: 'Water & Sanitation',
-        title: 'Where the water actually is.',
-        body: 'Rainfall, drought index, transboundary aquifers and river networks for groundwater programmes and early-warning work.',
-      },
-      {
-        img: IMG.ngo, alt: 'Children in a rural community',
-        eyebrow: 'NGO & Development',
-        title: 'For the work that reaches people.',
-        body: 'Population, settlements, roads and admin boundaries for siting clinics, schools, food programmes and access planning.',
-      },
-    ],
-    [
-      {
-        img: IMG.forest, alt: 'Dense forest canopy',
-        eyebrow: 'Environment & Climate',
-        title: 'Catch the changes early.',
-        body: 'Land cover, protected areas, wetlands and floodplains for conservation, climate, and impact assessments across the continent.',
-      },
-      {
-        img: IMG.soil, alt: 'Tilled agricultural soil',
-        eyebrow: 'Agriculture & Land',
-        title: 'Ground truth for the ground.',
-        body: 'Soil classification, land use and watershed data for cropping decisions, land-use planning and sustainable agriculture.',
-      },
-    ],
-  ]
-
-  return (
-    <section className="relative overflow-hidden" style={{ background: '#0a121c' }}>
-      {/* Heading band */}
-      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-12 pt-20 pb-12 text-center">
-        <span
-          className="font-display text-[0.95rem] font-bold tracking-[0.14em] uppercase mb-5 block"
-          style={{ color: GOLD }}
-        >
-          Who it&apos;s for
-        </span>
-        <h2 className="font-display text-white font-bold text-[clamp(2rem,4.5vw,3.2rem)] leading-[1.05] tracking-tight">
-          Our GIS data powers <span style={{ color: GOLD }}>different industries.</span>
-        </h2>
-        <p className="mt-5 text-white/75 text-[1.05rem] leading-[1.6] max-w-2xl mx-auto">
-          From water security to agriculture, the same catalogue serves the teams
-          making real decisions on the ground across Africa.
-        </p>
-      </div>
-
-      {/* Two rows of full-bleed photo halves — home-page Orbit×Ground style */}
-      {rows.map((row, i) => (
-        <div key={i} className="grid lg:grid-cols-2 border-t border-white/[0.06]">
-          {row.map((cell) => (
-            <div key={cell.eyebrow} className="relative h-[420px] lg:h-[520px] overflow-hidden group">
-              <Image
-                src={cell.img} alt={cell.alt} fill
-                sizes="(max-width:1024px) 100vw, 50vw"
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                style={{ filter: 'brightness(0.68) saturate(1.08)' }}
-                unoptimized
-              />
-              <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, transparent 30%, rgba(10,18,28,0.72) 100%)' }} />
-              <div className="absolute inset-0 flex items-end p-8 lg:p-14">
-                <div className="max-w-xl">
-                  <span
-                    className="font-display text-[0.85rem] font-bold tracking-[0.14em] uppercase mb-3 block"
-                    style={{ color: GOLD }}
-                  >
-                    {cell.eyebrow}
-                  </span>
-                  <h3 className="font-extrabold text-white text-[1.65rem] lg:text-[2rem] leading-tight">
-                    {cell.title}
-                  </h3>
-                  <p className="mt-4 text-white/85 text-[1.05rem] leading-[1.6] font-medium">
-                    {cell.body}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      ))}
-
-      {/* Sector chip strip below the photos */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {[
-            { icon: Mountain,     label: 'Mining' },
-            { icon: Droplets,     label: 'Water' },
-            { icon: ShieldCheck,  label: 'NGO / Development' },
-            { icon: Building2,    label: 'Government' },
-            { icon: FlaskConical, label: 'Research' },
-          ].map(({ icon: Icon, label }) => (
-            <div key={label} className="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3">
-              <Icon size={16} style={{ color: GOLD }} />
-              <span className="text-xs font-semibold text-white/90">{label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
   )
 }

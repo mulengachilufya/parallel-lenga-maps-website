@@ -1,10 +1,10 @@
 // src/lib/teams.ts
 //
-// Shared logic for "For Project Teams and Businesses" (internal name:
+// Shared logic for "Team Workspace" (internal name:
 // Lenga for Projects; route /projects; plan slug 'team').
 //
 // Naming is intentional and must not be conflated:
-//   customer-facing title  →  "For Project Teams and Businesses"
+//   customer-facing title  →  "Team Workspace"
 //   internal/product name  →  "Lenga for Projects"
 //   page route             →  /projects
 //
@@ -16,7 +16,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isExpired, type DatasetSlug } from './pricing'
 
-export const TEAM_TIER_TITLE   = 'For Project Teams and Businesses'
+export const TEAM_TIER_TITLE   = 'Team Workspace'
 export const TEAM_PRODUCT_NAME = 'Lenga for Projects'
 
 export const QUOTE_SECTORS = [

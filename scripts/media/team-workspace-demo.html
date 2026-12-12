@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Team Workspace demo composition</title>
+<!-- Capture at 1040 × 624. renderAt(seconds) sets each frame of the 20.8-second loop. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #132a30; color: #153644; font: 16px/1.35 "DejaVu Sans", sans-serif; }
+  #stage { position: relative; width: 1040px; height: 624px; overflow: hidden; background: #1a3b32; }
+  header, .toolbar, .status { position: absolute; z-index: 2; display: flex; align-items: center; width: 100%; }
+  header { inset: 0 0 auto; height: 61px; padding: 0 24px; gap: 15px; background: #132d3a; color: #f5f5e8; }
+  header strong { font-size: 20px; }
+  header .name { font-size: 17px; color: #d2e3e1; }
+  .divider { height: 21px; width: 1px; background: #597078; }
+  .people { display: flex; gap: 6px; margin-left: auto; }
+  .avatar { display: inline-grid; place-items: center; width: 31px; height: 31px; border-radius: 50%; background: #bcdfbd; color: #1e463e; font-size: 12px; font-weight: 700; }
+  .avatar.gold { background: #ead99b; }
+  .toolbar { top: 61px; height: 51px; gap: 9px; padding: 0 18px; background: #f3f1e7; border-bottom: 1px solid #becbbf; }
+  .tool { padding: 6px 11px; border: 1px solid #c8d3ce; border-radius: 6px; background: #fffdf5; font-size: 13px; font-weight: 700; }
+  .tool.active { background: #f2d884; border-color: #be9b47; }
+  .status { bottom: 0; height: 31px; justify-content: space-between; padding: 0 19px; background: #f3f1e7; font-size: 12px; color: #385664; }
+  .map { position: absolute; inset: 112px 0 31px; overflow: hidden; }
+  .basemap { position: absolute; inset: -80px -30px; background: center 52%/cover url("../../public/images/mosaic/gis-s2_sugar.webp"); transform-origin: 57% 61%; }
+  .map::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, #122b29aa, #14362b11 48%, #15271c3b); }
+  canvas { position: absolute; inset: 0; z-index: 1; }
+  .pane { position: absolute; z-index: 3; overflow: hidden; border: 1px solid #d7e2cf; border-radius: 12px; background: #fffdf2; box-shadow: 0 9px 25px #152b3159; }
+  .pane-head { display: flex; align-items: center; justify-content: space-between; padding: 15px 16px 13px; border-bottom: 1px solid #dae0d2; font-size: 15px; font-weight: 700; }
+  .layers { top: 139px; left: 21px; width: 226px; }
+  .layers ul { list-style: none; padding: 7px 12px 12px; margin: 0; }
+  .layers li { display: flex; align-items: center; gap: 9px; margin: 4px 0; padding: 8px 6px; border-radius: 5px; font-size: 14px; }
+  .layers li:last-child { background: #f3ebc9; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--color); }
+  .right { top: 141px; right: 24px; width: 272px; }
+  .location { top: 310px; left: 566px; width: 232px; padding: 13px 15px; }
+  .location span { font-size: 13px; color: #365764; }
+  .dialog { padding: 12px 15px 15px; font-size: 14px; }
+  .person { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 700; }
+  .note { margin: 0; padding: 9px 11px; background: #edf0e5; border-radius: 6px; }
+  .place { display: block; margin-top: 8px; font-size: 12px; color: #286e67; font-weight: 700; }
+  .voice { display: flex; align-items: center; gap: 9px; margin-top: 5px; padding: 9px; border-radius: 7px; background: #e0eee6; }
+  .voice .play { flex: 0 0 28px; padding: 5px 0; text-align: center; border-radius: 50%; background: #1d5959; color: white; font-size: 12px; }
+  .wave { display: flex; align-items: center; gap: 3px; height: 28px; }
+  .wave i { width: 3px; height: var(--h); border-radius: 2px; background: #5d9d90; }
+  .voice time { margin-left: auto; font-size: 12px; font-weight: 700; }
+  .revision { display: flex; gap: 10px; padding: 11px 0; border-bottom: 1px solid #e4e8d9; }
+  .revision:last-child { border: none; }
+  .revision b { color: #286e67; }
+  .revision small { display: block; color: #536973; margin-top: 3px; }
+  .export { right: 46px; bottom: 69px; padding: 12px 16px; background: #f3da8c; border-color: #f8e4a8; font-size: 14px; }
+  .legend { bottom: 50px; left: 23px; z-index: 2; padding: 9px 12px; color: #f9f7e7; background: #102d33e6; font-size: 12px; }
+  .legend span { display: inline-block; width: 42px; margin-right: 6px; border-block-end: 2px solid #fff9dd; }
+  .pin { position: absolute; top: 361px; left: 547px; z-index: 2; width: 19px; height: 19px; border: 3px solid #fffaf0; border-radius: 50%; background: #f3c459; box-shadow: 0 0 0 4px #f2be503d; }
+  .pointer { position: absolute; z-index: 4; width: 21px; height: 25px; clip-path: polygon(8% 0, 8% 91%, 36% 64%, 60% 100%, 74% 90%, 54% 55%, 91% 55%); background: #fffaf0; filter: drop-shadow(0 1px 3px #000); }
+</style>
+<div id="stage">
+  <header>
+    <strong>Lenga Maps</strong><span class="divider"></span><span class="name">River crossing survey</span>
+    <div class="people"><span class="avatar gold">CP</span><span class="avatar">NM</span></div>
+  </header>
+  <div class="toolbar"><span class="tool">Layers</span><span class="tool" id="add">+ Add Lenga data</span><span class="tool">Upload my files</span><span class="tool" id="exportTool">Export to QGIS / ArcGIS</span></div>
+  <div class="map"><div class="basemap" id="basemap"></div><canvas id="map" width="1040" height="481"></canvas></div>
+  <div class="pane layers">
+    <div class="pane-head">Layers <span>☷</span></div>
+    <ul>
+      <li><i class="swatch" style="--color:#67dfef"></i> River Networks</li>
+      <li><i class="swatch" style="--color:#d7ec9c"></i> Survey area</li>
+      <li id="access"><i class="swatch" style="--color:#e6b54e"></i> Field access</li>
+    </ul>
+  </div>
+  <div class="pane location" id="location"><b>North crossing</b><br><span>Pinned to the project map</span></div>
+  <div class="pane right" id="discussion">
+    <div class="pane-head">Discussion <span>⌖</span></div>
+    <div class="dialog">
+      <div class="person"><span class="avatar gold">CP</span> Chanda</div>
+      <p class="note">Road washed out here after the rain.</p>
+      <span class="place">⌖ North crossing</span>
+    </div>
+  </div>
+  <div class="pane right" id="voicePanel">
+    <div class="pane-head">Discussion <span>⌖</span></div>
+    <div class="dialog">
+      <div class="person"><span class="avatar">NM</span> Naledi</div>
+      <div class="voice"><span class="play">▶</span><span class="wave" id="wave"></span><time>0:14</time></div>
+      <span class="place">Voice note · North crossing</span>
+    </div>
+  </div>
+  <div class="pane right" id="history">
+    <div class="pane-head">History <span>↺</span></div>
+    <div class="dialog">
+      <div class="revision"><b>r08</b><span>Added field access<small>Chanda</small></span></div>
+      <div class="revision"><b>r07</b><span>Updated river styling<small>Naledi</small></span></div>
+      <div class="revision"><b>r06</b><span>Imported survey boundary<small>Chanda</small></span></div>
+    </div>
+  </div>
+  <div class="pane export" id="exportPanel"><b>↓ &nbsp; river-crossing-survey.zip</b></div>
+  <div class="pane legend"><span></span> 500 m</div>
+  <div class="pin" id="pin"></div><div class="pointer" id="pointer"></div>
+  <div class="status"><span>WGS 84 · EPSG:4326</span><span>River crossing survey</span><span>r08</span></div>
+</div>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const ctx = byId('map').getContext('2d');
+  const smooth = (v) => {
+    const m = Math.max(0, Math.min(1, v));
+    return m * m * (3 - 2 * m);
+  }
+  const drawPath = (points, style, width, fill) => {
+    ctx.beginPath();
+    points.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    if (fill) {
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  };
+  const show = (id, amount, float = 0) => {
+    const element = byId(id);
+    element.style.opacity = amount;
+    element.style.transform = `translateY(${(1 - amount) * 14 + float}px)`;
+  };
+  const chapterWindow = (t, start, finish) =>
+    smooth((t - start) / .45) * (1 - smooth((t - finish + .4) / .4));
+  const bars = [7, 15, 11, 22, 17, 24, 11, 18, 26, 13, 21, 15, 24, 11, 16, 8, 20];
+  bars.forEach((height) => {
+    const bar = document.createElement('i');
+    bar.style.setProperty('--h', height + 'px');
+    byId('wave').append(bar);
+  });
+  window.renderAt = (t) => {
+    const offset = Math.sin(t * Math.PI / 10.4);
+    byId('basemap').style.transform = `scale(${1.045 + .043 * offset}) translateX(${-9 * offset}px)`;
+    ctx.clearRect(0, 0, 1040, 481);
+    ctx.setLineDash([]);
+    drawPath([[356,95],[472,81],[520,109],[668,113],[740,194],[701,278],[612,304],[505,332],[407,303],[378,225],[318,184]], '#d6eb9e', 2.4, '#cee49433');
+    drawPath([[180,451],[283,395],[354,367],[383,316],[460,292],[513,277],[553,258],[582,219],[631,211],[664,174],[694,168],[777,181],[833,134],[915,99],[963,43]], '#6fdef2', 3.7);
+    drawPath([[396,90],[418,152],[451,203],[473,232],[513,277]], '#6fdef2', 2);
+    const access = .5 + .5 * smooth((t - .65) / .65);
+    ctx.globalAlpha = access;
+    ctx.setLineDash([9, 6]);
+    drawPath([[269,142],[335,165],[401,198],[485,222],[555,257],[629,299],[713,318],[787,307],[889,350]], '#ffda79', 3.2);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    byId('access').style.opacity = access;
+    byId('add').classList.toggle('active', t < 1.6);
+    byId('exportTool').classList.toggle('active', t > 17.8 && t < 19.9);
+    show('discussion', chapterWindow(t, 6.2, 10.4), 3 * offset);
+    show('location', chapterWindow(t, 5.6, 8.5), -3 * offset);
+    show('voicePanel', chapterWindow(t, 10.45, 15.6), 3 * offset);
+    show('history', chapterWindow(t, 15.65, 20.8), 3 * offset);
+    show('exportPanel', chapterWindow(t, 17.75, 20.6), -3 * offset);
+    show('pin', chapterWindow(t, 5.6, 15.7));
+    byId('pin').style.boxShadow = `0 0 0 ${5 + 4 * (1 + Math.sin(t * 7))}px #f2be503d`;
+    [...byId('wave').children].forEach((bar, index) => {
+      bar.style.transform = `scaleY(${.78 + .22 * Math.sin(index * .71 + t * 7)})`;
+      bar.style.backgroundColor = index / bars.length < (t - 11) / 3.8 ? '#1d5959' : '#5d9d90';
+    });
+    const pointer = byId('pointer');
+    if (t < 2.6) {
+      const p = smooth(t / .9);
+      pointer.style.left = 261 - 115 * p + 'px';
+      pointer.style.top = 170 - 79 * p + 'px';
+      pointer.style.opacity = chapterWindow(t, -.3, 2.6);
+    } else if (t < 8.8) {
+      const p = smooth((t - 5.05) / .65);
+      pointer.style.left = 472 + 84 * p + 'px';
+      pointer.style.top = 318 + 51 * p + 'px';
+      pointer.style.opacity = chapterWindow(t, 4.8, 8.8);
+    } else {
+      const p = smooth((t - 17.5) / .56);
+      pointer.style.left = 534 - 58 * p + 'px';
+      pointer.style.top = 145 - 54 * p + 'px';
+      pointer.style.opacity = chapterWindow(t, 17.3, 19.5);
+    }
+  };
+  window.renderAt(0);
+</script>
+</html>
