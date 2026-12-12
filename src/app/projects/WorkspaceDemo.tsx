@@ -50,8 +50,8 @@ export default function WorkspaceDemo() {
       <div className={styles.screen}>
         <video
           ref={player}
-          src="/videos/team-workspace.mp4"
-          poster="/videos/team-workspace.webp"
+          src="/videos/team-workspace.mp4?v=2"
+          poster="/videos/team-workspace.webp?v=2"
           aria-label="Animated example of a shared river crossing survey"
           muted
           loop

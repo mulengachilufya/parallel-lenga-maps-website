@@ -50,6 +50,8 @@
   .legend { bottom: 50px; left: 23px; z-index: 2; padding: 9px 12px; color: #f9f7e7; background: #102d33e6; font-size: 12px; }
   .legend span { display: inline-block; width: 42px; margin-right: 6px; border-block-end: 2px solid #fff9dd; }
   .pin { position: absolute; top: 361px; left: 547px; z-index: 2; width: 19px; height: 19px; border: 3px solid #fffaf0; border-radius: 50%; background: #f3c459; box-shadow: 0 0 0 4px #f2be503d; }
+  .pointer-glow { position: absolute; z-index: 3; width: 104px; height: 104px; margin: -49px 0 0 -49px; border-radius: 50%; background: radial-gradient(circle, #ffe5a85c, #ffd4682b 26%, transparent 66%); }
+  .pointer-glow::after { content: ""; position: absolute; inset: 27px; border: 2px solid #ffe9ab9c; border-radius: 50%; }
   .pointer { position: absolute; z-index: 4; width: 21px; height: 25px; clip-path: polygon(8% 0, 8% 91%, 36% 64%, 60% 100%, 74% 90%, 54% 55%, 91% 55%); background: #fffaf0; filter: drop-shadow(0 1px 3px #000); }
 </style>
 <div id="stage">
@@ -94,7 +96,7 @@
   </div>
   <div class="pane export" id="exportPanel"><b>↓ &nbsp; river-crossing-survey.zip</b></div>
   <div class="pane legend"><span></span> 500 m</div>
-  <div class="pin" id="pin"></div><div class="pointer" id="pointer"></div>
+  <div class="pin" id="pin"></div><div class="pointer-glow" id="pointerGlow"></div><div class="pointer" id="pointer"></div>
   <div class="status"><span>WGS 84 · EPSG:4326</span><span>River crossing survey</span><span>r08</span></div>
 </div>
 <script>
@@ -176,6 +178,11 @@
       pointer.style.top = 145 - 54 * p + 'px';
       pointer.style.opacity = chapterWindow(t, 17.3, 19.5);
     }
+    const glow = byId('pointerGlow');
+    glow.style.left = pointer.style.left;
+    glow.style.top = pointer.style.top;
+    glow.style.opacity = pointer.style.opacity;
+    glow.style.transform = `scale(${1 + .1 * Math.sin(t * 7)})`;
   };
   window.renderAt(0);
 </script>

@@ -1,4 +1,7 @@
 .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   background:
     radial-gradient(ellipse at 85% 18%, #254f4e 0%, transparent 53%),
     radial-gradient(ellipse at 22% 85%, #23394b 0%, transparent 45%),

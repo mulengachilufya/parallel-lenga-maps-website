@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowDown, ArrowRight, UserRoundPlus } from 'lucide-react'
 import Footer from '@/components/Footer'
+import PointerGlow from '@/components/PointerGlow'
 import { FREE_DATASET_LIMIT, FREE_TEAM_SEATS } from '@/lib/pricing'
 import { TEAM_TIER_TITLE } from '@/lib/teams'
 import WorkspaceDemo from './WorkspaceDemo'
@@ -16,6 +17,7 @@ export default function ProjectsPage() {
   return (
     <>
       <section className={styles.hero} aria-labelledby="workspace-title">
+        <PointerGlow />
         <div className={styles.heroContent}>
           <div className={styles.intro}>
             <h1 id="workspace-title" className="font-display">{TEAM_TIER_TITLE}</h1>

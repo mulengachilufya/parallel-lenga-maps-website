@@ -1,0 +1,27 @@
+.light {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--pointer-diameter, min(590px, 88vw));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(var(--pointer-x, -1000px), var(--pointer-y, -1000px), 0) translate(-50%, -50%);
+  background:
+    radial-gradient(circle, transparent 35%, var(--pointer-ring, #a4e8c936) 35.4%, transparent 36%),
+    radial-gradient(circle, var(--pointer-core, #aedabf52), var(--pointer-edge, #67bca829) 32%, transparent 68%);
+  transition: opacity 220ms ease-out;
+}
+
+.light[data-visible="true"] {
+  opacity: 1;
+  transition: transform 170ms cubic-bezier(.18, .66, .2, 1), opacity 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce), (any-hover: none) {
+  .light {
+    display: none;
+  }
+}
