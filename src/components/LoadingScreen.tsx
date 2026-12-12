@@ -34,7 +34,7 @@ export default function LoadingScreen() {
   }, [])
 
   // Let visitors get straight to their files, workspace, or sign-in form.
-  if (pathname && ['/workspace', '/projects', '/ops', '/datasets', '/login', '/signup']
+  if (pathname && ['/workspace', '/projects', '/about-us', '/ops', '/datasets', '/login', '/signup']
     .some((path) => pathname === path || pathname.startsWith(`${path}/`))) return null
 
   return (

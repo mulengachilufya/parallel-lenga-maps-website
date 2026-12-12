@@ -1,273 +1,198 @@
-'use client'
-
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
-import { motion } from 'framer-motion'
-import { ArrowRight, Globe, Target, Handshake, Users, Database, Map } from 'lucide-react'
+import {
+  ArrowRight, ArrowUpRight, Award, Database, GraduationCap, Layers3, MapPin, ScanLine, Sprout, Users, type LucideIcon,
+} from 'lucide-react'
 import Footer from '@/components/Footer'
+import { FREE_DATASET_LIMIT, PASSES } from '@/lib/pricing'
+import AfricaPreview from './AfricaPreview'
+import Testimonials, { testimonials } from './Testimonials'
+import styles from './about.module.css'
 
-const values = [
+const pluginUrl = 'https://plugins.qgis.org/plugins/qgis_dataset_catalog/'
+
+export const metadata: Metadata = {
+  title: 'About Lenga Maps | GIS Data and Intelligence for Africa',
+  description: 'Lenga Maps centralizes 1,200+ geoprocessed GIS layers across 54 African countries, with an approved QGIS plugin and a shared browser workspace.',
+}
+
+type Recognition = {
+  name: string
+  relationship: string
+  details: string
+  href?: string
+  mark?: LucideIcon
+  logo?: { src: string; width: number; height: number }
+}
+
+const ecosystem: readonly Recognition[] = [
   {
-    icon: <Globe size={24} />,
-    title: 'Pan-African Scope',
-    description: 'Every one of Africa\'s 54 countries, mapped and accessible from a single platform.',
+    name: 'Geo Week 2027',
+    relationship: 'Official media and supporting partner',
+    details: 'February 23–25, 2027 · Salt Lake City, Utah, USA',
+    href: 'https://www.geo-week.com/supporting-partners/',
+    logo: { src: 'geo-week', width: 640, height: 143 },
   },
   {
-    icon: <Database size={24} />,
-    title: 'Data Integrity',
-    description: 'Sourced from world-class institutions: USGS, ESA, FAO, geoBoundaries, WorldPop and more.',
-  },
-  {
-    icon: <Users size={24} />,
-    title: 'Built for Africa',
-    description: 'Designed to serve African researchers, governments, NGOs, and enterprises.',
-  },
-  {
-    icon: <Map size={24} />,
-    title: 'Standards-Compliant',
-    description: 'All datasets follow OGC standards - compatible with QGIS, ArcGIS, GRASS GIS and more.',
+    name: 'QGIS Official Plugin Repository',
+    relationship: 'Approved plugin · ID 7176',
+    details: 'Install Lenga Maps from the QGIS Plugin Manager or view the repository listing.',
+    href: pluginUrl,
+    logo: { src: 'qgis', width: 418, height: 200 },
   },
 ]
 
-const partners = [
-  { name: 'USGS Earth Resources', category: 'Satellite Data' },
-  { name: 'ESA Copernicus', category: 'Earth Observation' },
-  { name: 'FAO GeoNetwork', category: 'Agricultural Data' },
-  { name: 'geoBoundaries', category: 'Administrative Boundaries' },
-  { name: 'HydroSHEDS', category: 'Hydrological Data' },
-  { name: 'WorldPop', category: 'Population Data' },
+const recognition: readonly Recognition[] = [
+  {
+    name: 'World Summit Awards 2026',
+    relationship: 'National nominee · Zambia',
+    details: 'Environment & Green Energy',
+    href: 'https://wsa-global.org/',
+    logo: { src: 'wsa-nominee', width: 630, height: 350 },
+  },
+  {
+    name: 'PachiPanda Innovation Challenge',
+    mark: Sprout,
+    relationship: 'Top 50 semi-finalist · Zambia',
+    details: 'The national round of the 2026 challenge by MTN Zambia Foundation, WWF Zambia, and Jacaranda Hub.',
+  },
+  {
+    name: 'Middlesex University London',
+    mark: GraduationCap,
+    relationship: 'Selected accelerator cohort',
+    details: 'Green Tech for Africa and the SME FinBio Nature-Positive Accelerator.',
+    href: 'https://www.mdx.ac.uk/',
+  },
+  {
+    name: 'ZICTA ICT Innovation Programme',
+    mark: ScanLine,
+    relationship: 'Shortlisted innovator · Zambia',
+    details: 'Selected for the next stage of the 2026 national programme.',
+  },
 ]
+
+const stats = [
+  { value: '1,200+', label: 'Geoprocessed GIS layers' },
+  { value: '54', label: 'African countries covered' },
+  { value: 'EPSG:4326', label: 'Standardized, analysis-ready layers' },
+  { value: 'QGIS + Web', label: 'Official plugin and real-time workspace' },
+]
+
+function ProofCard({ entry }: { entry: Recognition }) {
+  const Mark = entry.mark ?? Award
+  return (
+    <article className={styles.proofCard}>
+      <div className={entry.logo ? styles.logoWell : styles.programmeMark}>
+        {entry.logo ? (
+          <Image src={`/images/about/${entry.logo.src}.webp`} alt="" width={entry.logo.width}
+            height={entry.logo.height} unoptimized />
+        ) : <Mark size={22} strokeWidth={1.6} aria-hidden="true" />}
+      </div>
+      <div className={styles.proofCopy}>
+        <h4>{entry.href ? <a href={entry.href}>{entry.name} <ArrowUpRight size={15} aria-hidden="true" /></a> : entry.name}</h4>
+        <p className={styles.relationship}>{entry.relationship}</p>
+        <p className={styles.proofDetails}>{entry.details}</p>
+      </div>
+    </article>
+  )
+}
 
 export default function AboutPage() {
   return (
     <>
-      {/* ── HERO ── */}
-      <section className="relative pt-32 pb-20 overflow-hidden bg-navy">
-        <div className="absolute inset-0">
-          <Image
-            src="https://images.unsplash.com/photo-1535941339077-2dd1c7963098?w=1920&q=80"
-            alt="African wetlands"
-            fill
-            className="object-cover"
-            unoptimized
-          />
-          {/* Neutral dark overlay for text legibility (no blue tint) */}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/20" />
-        </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="max-w-3xl"
-          >
-            <span className="inline-block bg-accent/20 text-accent text-sm font-semibold px-4 py-2 rounded-full mb-6">
-              About Lenga Maps
-            </span>
-            <h1 className="text-4xl lg:text-5xl font-black text-white mb-6">
-              We&apos;re Building Africa&apos;s Largest{' '}
-              <span className="text-accent">GIS Database</span>
-            </h1>
-            <p className="text-blue-200 text-xl leading-relaxed">
-              Lenga Maps was founded with one mission: to make high-quality geospatial data accessible
-              to every researcher, planner, and decision-maker working in Africa.
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ── VISION & MISSION ── */}
-      <section className="py-20 lg:py-28 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-            >
-              <div className="relative rounded-2xl overflow-hidden h-[400px]">
-                <Image
-                  src="/images/africa-topography.webp"
-                  alt="Topographic map of Africa"
-                  fill
-                  className="object-cover"
-                />
+      <div className={styles.page}>
+        <section className={styles.hero} aria-labelledby="about-title">
+          <div className={`${styles.frame} ${styles.heroLayout}`}>
+            <div className={styles.heroCopy}>
+              <p className={styles.eyebrow}>About Lenga Maps</p>
+              <h1 id="about-title" className="font-display">
+                Unmasking Africa <span>with Data and Intelligence.</span>
+              </h1>
+              <p>We bring Africa’s environmental, hydrological, climate, and spatial data into one analysis-ready GIS catalog.</p>
+              <div className={styles.actions}>
+                <Link href="/datasets" className={styles.goldButton}>Explore the catalog <ArrowRight size={17} aria-hidden="true" /></Link>
+                <a href={pluginUrl} className={styles.outlineButton}>Install QGIS plugin <ArrowUpRight size={16} aria-hidden="true" /></a>
               </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              className="space-y-10"
-            >
-              {/* Vision */}
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-accent/15 flex items-center justify-center">
-                    <Globe size={20} className="text-accent" />
-                  </div>
-                  <span className="text-sm font-semibold text-accent uppercase tracking-wider">Our Vision</span>
-                </div>
-                <h2 className="text-2xl font-black text-navy mb-3">Visualizing Science for Better Decisions</h2>
-                <p className="text-gray-600 leading-relaxed text-lg">
-                  To visualize scientific and geographical data that informs better decision-making
-                  and advances human civilization.
-                </p>
-              </div>
-
-              {/* Mission */}
-              <div>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <Target size={20} className="text-primary" />
-                  </div>
-                  <span className="text-sm font-semibold text-primary uppercase tracking-wider">Our Mission</span>
-                </div>
-                <h2 className="text-2xl font-black text-navy mb-3">Africa&apos;s Most Centralized GIS Database</h2>
-                <p className="text-gray-600 leading-relaxed text-lg">
-                  Building Africa&apos;s largest and most centralized Environmental GIS Database -
-                  one that is accurate, accessible, affordable, and always current.
-                </p>
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── VALUES ── */}
-      <section className="py-20 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-14"
-          >
-            <h2 className="text-3xl font-black text-navy">What Sets Us Apart</h2>
-            <p className="mt-4 text-gray-500 max-w-lg mx-auto">
-              Our commitment to quality, accessibility, and African-first data curation.
-            </p>
-          </motion.div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {values.map((val, i) => (
-              <motion.div
-                key={val.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md hover:-translate-y-1 transition-all"
-              >
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-4">
-                  {val.icon}
-                </div>
-                <h3 className="font-bold text-navy mb-2">{val.title}</h3>
-                <p className="text-gray-500 text-sm leading-relaxed">{val.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── STORY ── */}
-      <section className="py-20 lg:py-28 bg-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-12"
-          >
-            <span className="inline-block bg-primary/10 text-primary text-sm font-semibold px-4 py-2 rounded-full mb-4">
-              Our Story
-            </span>
-            <h2 className="text-3xl font-black text-navy">Born in Zambia, Built for Africa</h2>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            className="prose prose-lg max-w-none text-gray-600 leading-relaxed space-y-6"
-          >
-            <p>
-              Lenga Maps was born out of frustration. As GIS professionals working across Southern Africa,
-              we spent countless hours hunting for reliable spatial data - bouncing between government portals,
-              obscure academic databases, and outdated shapefiles that didn&apos;t match the reality on the ground.
-            </p>
-            <p>
-              We knew Africa&apos;s data existed. Satellites had been imaging the continent for decades.
-              Research institutions had been collecting field data for generations. The problem wasn&apos;t
-              the data - it was the fragmentation. It was scattered across a dozen different platforms,
-              in incompatible formats, behind paywalls designed for Western budgets.
-            </p>
-            <p>
-              So we built Lenga Maps: a single, curated, affordable platform where any researcher, planner,
-              student or engineer in Africa can find what they need - and actually download it.
-            </p>
-            <p className="font-semibold text-navy text-xl">
-              &ldquo;Unmasking Africa with Data and Intelligence.&rdquo;
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ── STRATEGIC PARTNERSHIPS ── */}
-      <section className="py-20 gradient-primary">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-14"
-          >
-            <div className="flex items-center justify-center gap-3 mb-4">
-              <Handshake size={24} className="text-accent" />
-              <span className="text-accent text-sm font-semibold uppercase tracking-wider">Data Partnerships</span>
             </div>
-            <h2 className="text-3xl font-black text-white">Trusted Data Sources</h2>
-            <p className="mt-4 text-blue-200 max-w-lg mx-auto">
-              Our data is sourced from globally recognized institutions and satellite programmes.
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            {partners.map((partner, i) => (
-              <motion.div
-                key={partner.name}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.08 }}
-                className="bg-white/10 backdrop-blur border border-white/20 rounded-2xl p-6 text-center hover:bg-white/20 transition-colors"
-              >
-                <div className="text-accent text-xs font-semibold uppercase tracking-wider mb-2">
-                  {partner.category}
-                </div>
-                <div className="text-white font-bold">{partner.name}</div>
-              </motion.div>
-            ))}
+            <AfricaPreview />
           </div>
+        </section>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mt-12"
-          >
-            <Link
-              href="/contact-us"
-              className="inline-flex items-center gap-2 bg-accent text-navy font-bold px-8 py-4 rounded-xl hover:bg-yellow-400 transition-all"
-            >
-              Partner With Us
-              <ArrowRight size={18} />
-            </Link>
-          </motion.div>
+        <dl className={`${styles.frame} ${styles.stats}`} aria-label="Lenga Maps at a glance">
+          {stats.map(({ label, value }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd className="font-display">{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <section className={`${styles.frame} ${styles.section}`} aria-labelledby="recognition-title">
+          <h2 id="recognition-title" className={`${styles.sectionTitle} font-display`}>Partnerships &amp; recognition</h2>
+          <div className={styles.proofGroup}>
+            <h3>Industry &amp; ecosystem</h3>
+            <div className={styles.ecosystem}>
+              {ecosystem.map((entry) => <ProofCard key={entry.name} entry={entry} />)}
+            </div>
+          </div>
+          <div className={styles.proofGroup}>
+            <h3>Global &amp; national recognition</h3>
+            <div className={styles.recognition}>
+              {recognition.map((entry) => <ProofCard key={entry.name} entry={entry} />)}
+            </div>
+          </div>
+          <p className={styles.attribution}>QGIS artwork from the <a href="https://qgis.org/styleguide/">QGIS Visual Style Guide</a>.</p>
+        </section>
+
+        <section className={styles.story} aria-labelledby="origin-title">
+          <div className={`${styles.frame} ${styles.storyLayout}`}>
+            <div className={styles.origin}>
+              <p className={styles.eyebrow}>Built in Zambia</p>
+              <h2 id="origin-title" className={`${styles.sectionTitle} font-display`}>GIS work should start with usable data.</h2>
+              <p>Across Sub-Saharan Africa, broken national portals, missing projections, and incompatible files made assembling baseline data its own project. We estimated that finding and preparing those layers could consume up to 80% of the work.</p>
+              <p>Lenga Maps brings those layers together. We process data by country, standardize the coordinate reference system, and preserve source attribution so GIS teams can get to analysis sooner.</p>
+              <ol className={styles.pipeline} aria-label="How we prepare GIS layers">
+                <li><Database size={21} aria-hidden="true" /><strong>Source</strong><span>Find and document data</span></li>
+                <li><ScanLine size={21} aria-hidden="true" /><strong>Process</strong><span>Clip and reproject</span></li>
+                <li><Layers3 size={21} aria-hidden="true" /><strong>Publish</strong><span>Package by country</span></li>
+              </ol>
+            </div>
+
+            <aside className={styles.founder} aria-labelledby="founder-name">
+              <p className={styles.eyebrow}>Founder</p>
+              <h3 id="founder-name" className="font-display">Mulenga Chilufya</h3>
+              <ul>
+                <li><GraduationCap size={20} aria-hidden="true" /><div><strong>Environmental Engineering graduate</strong><p>Copperbelt University, Zambia</p></div></li>
+                <li><Award size={20} aria-hidden="true" /><div><strong>Registered Student Engineer</strong><p>Engineering Institution of Zambia (EIZ)</p></div></li>
+                <li><Sprout size={20} aria-hidden="true" /><div><strong>Board of Directors member</strong><p>ThinkOcean</p></div></li>
+              </ul>
+            </aside>
+          </div>
+        </section>
+
+        <div className={styles.frame}>
+          <Testimonials entries={testimonials} />
         </div>
-      </section>
 
+        <section className={`${styles.frame} ${styles.final}`} aria-labelledby="access-title">
+          <div className={styles.finalContent}>
+            <div>
+              <h2 id="access-title" className={`${styles.sectionTitle} font-display`}>Work with the data</h2>
+              <p>Choose {FREE_DATASET_LIMIT} datasets free. Get full catalog access for <Link href="/pricing">US${PASSES.pass_1m.price} a month</Link>.</p>
+              <div className={styles.actions}>
+                <Link href="/datasets" className={styles.goldButton}>Explore the catalog <ArrowRight size={17} aria-hidden="true" /></Link>
+                <a href={pluginUrl} className={styles.outlineButton}>Install QGIS plugin <ArrowUpRight size={16} aria-hidden="true" /></a>
+              </div>
+            </div>
+            <div className={styles.workspace}>
+              <div className={styles.workspaceHead}><Users size={19} aria-hidden="true" /><h3>Team Workspace</h3></div>
+              <p><MapPin size={16} aria-hidden="true" /> Pin comments and send real-time voice notes on shared project maps in your browser.</p>
+              <Link href="/workspace" className={styles.textLink}>Launch workspace <ArrowRight size={15} aria-hidden="true" /></Link>
+            </div>
+          </div>
+        </section>
+      </div>
       <Footer />
     </>
   )
