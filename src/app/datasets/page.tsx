@@ -6,7 +6,7 @@ import Image from 'next/image'
 import { ArrowDownRight, ArrowRight, FileText, Layers3, Search, X } from 'lucide-react'
 import Footer from '@/components/Footer'
 import { DATASETS, sortDatasetsByTier, type Dataset } from '@/lib/supabase'
-import { DATASET_FORMATS, datasetSection } from '@/lib/dataset-formats'
+import { DATASET_FORMAT_LABELS, DATASET_FORMATS, datasetSection } from '@/lib/dataset-formats'
 import { INDUSTRIES, IndustryChips, inIndustry } from '@/lib/industries'
 import { datasetSearchText, matchesDatasetQuery } from '@/lib/dataset-search'
 import styles from './catalog.module.css'
@@ -38,16 +38,19 @@ function Card({ dataset, index }: { dataset: Dataset; index: number }) {
     )
   }
 
+  // The two river cards lead to the same files but show different river systems.
+  const preview = dataset.id === 13 ? 'rivers-hydro' : section
+
   return (
     <Link href={`/datasets/${section}`} prefetch={false} className={styles.card}>
       <div className={styles.thumbnail}>
-        <Image src={`/images/datasets/${section}.webp`} alt="" width={224} height={180}
+        <Image src={`/images/datasets/${preview}.webp?v=2`} alt="" width={200} height={200}
           loading={index < 9 ? 'eager' : 'lazy'} unoptimized />
       </div>
       <div className="min-w-0 flex-1 px-2.5 py-2 sm:px-3">
         <h2 className="font-display text-[15px] font-bold leading-tight text-navy">{dataset.name}</h2>
         <div className="mt-1.5 flex flex-wrap gap-x-1 gap-y-1">
-          {DATASET_FORMATS[section].map((format) => <span key={format} className={styles.format}>{format}</span>)}
+          {DATASET_FORMATS[section].map((format) => <span key={format} className={styles.format}>{DATASET_FORMAT_LABELS[format]}</span>)}
         </div>
       </div>
       <ArrowDownRight aria-hidden="true" size={16} className={styles.arrow} />
@@ -98,7 +101,7 @@ export default function DatasetsPage() {
             </div>
             {kind === 'gis' && <div className="relative min-w-[min(100%,15rem)] flex-1">
               <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input type="search" aria-label="Search datasets" placeholder="Search datasets, e.g. groundwater, CHIRPS, GeoPackage"
+              <input type="search" aria-label="Search datasets" placeholder="Search datasets, e.g. groundwater, CHIRPS, GeoPackages"
                 value={query} maxLength={120} onChange={(event) => update({ query: event.target.value })}
                 className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-navy outline-none placeholder:text-slate-500 focus:border-primary focus:ring-1 focus:ring-primary [&::-webkit-search-cancel-button]:hidden" />
               {query && <button type="button" aria-label="Clear search" onClick={() => update({ query: '' })}
@@ -120,11 +123,11 @@ export default function DatasetsPage() {
             </section>
           ) : (
             <section aria-label="PDF reports" className="mt-4 flex max-w-3xl flex-wrap items-center gap-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-              <Image src="/images/datasets/country-profiles.webp" alt=""
-                width={120} height={96} unoptimized className="rounded border border-slate-200" />
+              <Image src="/images/datasets/country-profiles.webp?v=2" alt=""
+                width={120} height={120} unoptimized className="rounded border border-slate-200" />
               <div className="min-w-56 flex-1">
                 <h2 className="font-display text-xl font-bold text-navy">Country data profiles</h2>
-                <span className={styles.format}>PDF</span>
+                <span className={styles.format}>{DATASET_FORMAT_LABELS.PDF}</span>
                 <Link href="/datasets/country-profiles" className="mt-2 flex w-fit items-center gap-2 text-sm font-semibold text-primary hover:underline">
                   Browse country reports <ArrowRight size={15} aria-hidden="true" />
                 </Link>
@@ -133,10 +136,8 @@ export default function DatasetsPage() {
           )}
           {(kind === 'reports' || shown.length > 0) && (
             <p className="mt-4 text-[11px] text-slate-600">
-              Illustrative map previews from{' '}
-              <a className="underline underline-offset-2" href="https://worldview.earthdata.nasa.gov/">NASA Worldview</a>,{' '}
-              <a className="underline underline-offset-2" href="https://www.naturalearthdata.com/">Natural Earth</a>, and{' '}
-              <a className="underline underline-offset-2" href="https://www.geoboundaries.org/">geoBoundaries</a>.
+              Illustrative previews. Geographic outlines and waterways from{' '}
+              <a className="underline underline-offset-2" href="https://www.naturalearthdata.com/">Natural Earth</a>.
             </p>
           )}
         </div>

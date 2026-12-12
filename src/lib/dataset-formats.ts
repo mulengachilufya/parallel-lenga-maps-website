@@ -3,6 +3,13 @@ import { LIVE_DATASET_ROUTES } from './supabase'
 
 type Format = 'GeoPackage' | 'Shapefile' | 'PDF' | 'GeoTIFF'
 
+export const DATASET_FORMAT_LABELS: Record<Format, string> = {
+  GeoPackage: 'GeoPackages',
+  Shapefile: 'Shapefiles',
+  PDF: 'PDFs',
+  GeoTIFF: 'GeoTIFFs',
+}
+
 // Formats available in the country file listings. ZIP is packaging, not a GIS format.
 export const DATASET_FORMATS: Record<DatasetSectionId, readonly Format[]> = {
   'admin-boundaries': ['Shapefile'],

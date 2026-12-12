@@ -6,7 +6,7 @@ import Footer from '@/components/Footer'
 import ContinentalBundle from '@/components/ContinentalBundle'
 import DatasetSectionFiles from '@/components/DatasetSectionFiles'
 import DownloadGateProvider from '@/contexts/DownloadGateContext'
-import { DATASET_FORMATS, datasetSection } from '@/lib/dataset-formats'
+import { DATASET_FORMAT_LABELS, DATASET_FORMATS, datasetSection } from '@/lib/dataset-formats'
 import { DATASETS } from '@/lib/supabase'
 import { DATASET_SECTIONS, hasContinentalBundle, type DatasetSectionId } from '@/lib/dataset-sections'
 
@@ -44,7 +44,7 @@ export default async function DatasetFilesPage({ params }: Props) {
             <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-700">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <dt className="font-semibold text-navy">Available formats</dt>
-                <dd>{DATASET_FORMATS[section].join(' · ')}</dd>
+                <dd>{DATASET_FORMATS[section].map((format) => DATASET_FORMAT_LABELS[format]).join(' · ')}</dd>
               </div>
               {crsLabel && <div className="flex flex-wrap items-baseline gap-x-2">
                 <dt className="font-semibold text-navy">Coordinate reference system</dt>

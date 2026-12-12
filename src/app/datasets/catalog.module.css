@@ -95,7 +95,7 @@
 
   .card:hover .thumbnail img,
   .card:focus-visible .thumbnail img {
-    transform: scale(1.16) rotate(-2deg);
+    transform: scale(1.08);
   }
 
   .card:hover .arrow,
