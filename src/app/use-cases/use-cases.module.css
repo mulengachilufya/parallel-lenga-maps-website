@@ -1,0 +1,56 @@
+.scene {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background:
+    radial-gradient(ellipse at 92% 0, #224a49 0, transparent min(770px, 75vw)),
+    radial-gradient(ellipse at 9% 790px, #20394c 0, transparent min(620px, 68vw)),
+    #102630;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(18px, 2.3vw, 28px);
+  align-items: start;
+}
+
+.pair + .pair {
+  margin-top: clamp(18px, 2.3vw, 28px);
+}
+
+.card {
+  min-height: 470px;
+  background: #122634;
+  box-shadow: 0 22px 46px #06151c55;
+  border: 1px solid #5b7b7c69;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #060e17f0 0%, #060e17cb 46%, #060e1740 85%);
+}
+
+.scene :is(a, button):focus-visible {
+  outline: 2px solid #ffe098;
+  outline-offset: 3px;
+}
+
+@media (min-width: 768px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card {
+    min-height: clamp(460px, 72vh, 600px);
+  }
+
+  .offset {
+    margin-top: clamp(34px, 4.9vw, 68px);
+  }
+
+  .offset .scrim {
+    background: linear-gradient(0deg, #060e17f0 0%, #060e17cb 46%, #060e1740 85%);
+  }
+}
