@@ -33,8 +33,9 @@ export default function LoadingScreen() {
     }
   }, [])
 
-  // The workspace is a working tool: no splash screen.
-  if (pathname?.startsWith('/workspace') || pathname?.startsWith('/ops')) return null
+  // Let visitors get straight to their files and the sign-in form.
+  if (pathname && ['/workspace', '/ops', '/datasets', '/login', '/signup']
+    .some((path) => pathname === path || pathname.startsWith(`${path}/`))) return null
 
   return (
     <AnimatePresence>
