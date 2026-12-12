@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import type { HydrologyLayer } from '@/app/api/hydrology/route'
 import { useDownloadGate } from '@/contexts/DownloadGateContext'
+import { startDownload } from '@/components/DatasetReport'
 
 interface RiversListProps {
   userPlan?: string
@@ -62,7 +63,7 @@ export default function RiversList({
   if (!river.download_url) { notifyUnavailable('rivers'); return }
   if (!(await consumeDownload('rivers', river.country))) return
   setDownloading(river.id)
-  window.open(river.download_url, '_blank')
+  startDownload(river.download_url)
   setTimeout(() => setDownloading(null), 1000)
 }
 

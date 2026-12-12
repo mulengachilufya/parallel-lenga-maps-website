@@ -2,11 +2,11 @@
 
 import {
   createContext, useContext, useCallback,
-  useEffect, useState,
+  useEffect, useRef, useState,
 } from 'react'
 import { supabase } from '@/lib/supabase'
 import {
-  FREE_DATASET_LIMIT, PLANS, PLAN_ORDER as TIERS, planCtaHref, coveredByUpdates,
+  FREE_DATASET_LIMIT, FREE_PICKABLE, PLANS, PLAN_ORDER as TIERS, planCtaHref, coveredByUpdates,
   PASS_MONTH_PRICE, type UserState, type DatasetSlug,
 } from '@/lib/pricing'
 import { DATASET_META } from '@/lib/teams'
@@ -34,7 +34,7 @@ interface ModalState {
    *  no upsell — showing the paywall here was the production bug reported
    *  2026-06-18 where a Team-tier user clicked random rainfall rows and saw
    *  "Your free trial has ended". */
-  kind:          'paywall' | 'unavailable'
+  kind:          'paywall' | 'unavailable' | 'retry' | 'refresh'
   datasetSlug:   DatasetSlug | null
 }
 
@@ -42,7 +42,7 @@ interface DownloadGateCtx {
   user:        GateUser | null
   loading:     boolean
   checkAccess: (slug: DatasetSlug) => boolean
-  openGate:    (slug: DatasetSlug) => void
+  openGate:    (slug: DatasetSlug) => Promise<void>
   /**
    * Call this when checkAccess() passed (user has access) but the specific
    * file row has no download_url — i.e. R2 signing failed or the file
@@ -65,7 +65,7 @@ interface DownloadGateCtx {
 const Ctx = createContext<DownloadGateCtx>({
   user: null, loading: true,
   checkAccess: () => false,
-  openGate: () => {},
+  openGate: async () => {},
   notifyUnavailable: () => {},
   consumeDownload: async () => false,
 })
@@ -79,71 +79,43 @@ export default function DownloadGateProvider({ children }: { children: React.Rea
   const [loading, setLoading] = useState(true)
   const [modal, setModal]     = useState<ModalState>({ open: false, kind: 'paywall', datasetSlug: null })
 
-  // Defensive load: wrapped in try/finally so setLoading(false) ALWAYS
-  // runs. Each await is raced against a timeout that resolves to null on
-  // expiry — a stalled refresh-token exchange (the classic returning-user
-  // failure mode) can't keep the gate in `loading: true` forever and
-  // silently break the download buttons.
-  // PromiseLike (not Promise) so we can pass Supabase query builders
-  // directly — they're thenable but not true Promises until awaited.
-  const withTimeout = <T,>(p: PromiseLike<T>, ms: number): Promise<T | null> =>
-    Promise.race<T | null>([
-      p,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
-    ])
+  const request = useRef(0)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<GateUser | 'guest' | 'retry'> => {
+    const id = ++request.current
+    let result: GateUser | 'guest' | 'retry' = 'retry'
     try {
-      const sessionRes = await withTimeout(supabase.auth.getSession(), 5_000)
-      const session = sessionRes?.data.session ?? null
-      if (!session) { setUser(null); return }
-
-      const res = await withTimeout(fetch('/api/account/access', { cache: 'no-store' }), 8_000)
-      if (!res || !res.ok) { setUser(null); return }
-      const access = await res.json() as Access
-      setUser({ userState: access.state, access })
-    } catch (err) {
-      console.error('[gate] load failed:', err)
-      setUser(null)
-    } finally {
+      const res = await fetch('/api/account/access', {
+        cache: 'no-store', signal: AbortSignal.timeout(8000),
+      })
+      if (res.status === 401) result = 'guest'
+      if (res.ok) {
+        const access = await res.json() as Access
+        result = { userState: access.state, access }
+      }
+    } catch (error) {
+      console.error('[gate] access lookup failed:', error)
+    }
+    if (request.current === id) {
+      setUser(typeof result === 'object' ? result : null)
       setLoading(false)
     }
+    return result
   }, [])
 
   useEffect(() => {
-    load()
-
-    // Refresh on auth changes (sign-in / sign-out in any tab).
-    //
-    // CRITICAL: wipe state SYNCHRONOUSLY before the async load(). Without this,
-    // signing out and back in (or switching between two accounts in the same
-    // browser) leaves the previous account's `user` in context during the
-    // re-fetch window. Buttons calling checkAccess() see the stale plan and
-    // give the wrong answer — the exact "admin denied access to a dataset
-    // because a test account didn't have it" production bug reported
-    // 2026-06-18. Closing the gate by default (user=null, loading=true)
-    // until load() finishes is always safer than serving stale entitlements.
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    void load()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'INITIAL_SESSION') return
       setUser(null)
       setLoading(true)
-      load()
+      void load()
     })
-
-    // Refresh when the tab regains focus. Catches the case where a user
-    // leaves a dashboard tab open while admin verifies their payment in
-    // another tab, or while their trial ticks past expiry.
-    const onFocus = () => load()
+    const onFocus = () => { void load() }
     window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') load()
-    })
-
-    // Slow background poll for users who keep the tab focused for hours
-    // (e.g., browsing through 54 countries). 5 minutes is the longest
-    // anyone should be looking at stale gate state.
-    const interval = setInterval(load, 5 * 60_000)
-
+    const interval = setInterval(onFocus, 5 * 60_000)
     return () => {
+      request.current++
       subscription.unsubscribe()
       window.removeEventListener('focus', onFocus)
       clearInterval(interval)
@@ -151,13 +123,21 @@ export default function DownloadGateProvider({ children }: { children: React.Rea
   }, [load])
 
   function checkAccess(slug: DatasetSlug): boolean {
-    if (!user) return false
-    const a = user.access
-    return (a.paid && coveredByUpdates(slug, a.updatesUntil)) || a.datasets.includes(slug)
+    return !!user && hasAccess(user.access, slug)
   }
 
-  function openGate(slug: DatasetSlug) {
-    track('paywall_shown', { dataset: slug, user_state: user?.userState ?? 'anonymous' })
+  async function openGate(slug: DatasetSlug) {
+    const verified = await load()
+    if (verified === 'guest') { signInForFiles(); return }
+    if (verified === 'retry') {
+      setModal({ open: true, kind: 'retry', datasetSlug: slug })
+      return
+    }
+    if (hasAccess(verified.access, slug)) {
+      setModal({ open: true, kind: 'refresh', datasetSlug: slug })
+      return
+    }
+    track('paywall_shown', { dataset: slug, user_state: verified.userState })
     setModal({ open: true, kind: 'paywall', datasetSlug: slug })
   }
 
@@ -174,38 +154,63 @@ export default function DownloadGateProvider({ children }: { children: React.Rea
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ dataset: slug, country }),
       })
-      if (res.ok) {
-        load()
-        return true
-      }
-      // 403 = plan not active / no access. Open the paywall.
-      openGate(slug)
-      return false
-    } catch {
-      // Network glitch — be permissive. The dataset API route would have
-      // refused to attach a presigned URL anyway if the user truly lacks
-      // access, so we won't accidentally serve gated data.
-      return true
+      if (res.ok) return true
+      if (res.status === 401) { signInForFiles(); return false }
+      if (res.status === 403) { await openGate(slug); return false }
+    } catch (error) {
+      console.error('[gate] download request failed:', error)
     }
+    setModal({ open: true, kind: 'retry', datasetSlug: slug })
+    return false
   }
+
+  const close = () => setModal({ open: false, kind: 'paywall', datasetSlug: null })
 
   return (
     <Ctx.Provider value={{ user, loading, checkAccess, openGate, notifyUnavailable, consumeDownload }}>
       {children}
       {modal.open && modal.kind === 'unavailable' && (
         <UnavailableModal
-          onClose={() => setModal({ open: false, kind: 'paywall', datasetSlug: null })}
+          onClose={close}
         />
+      )}
+      {modal.open && (modal.kind === 'retry' || modal.kind === 'refresh') && (
+        <div role="dialog" aria-modal="true" aria-labelledby="download-retry-title"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 px-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6">
+            <h2 id="download-retry-title" className="font-display text-xl font-bold text-navy">
+              {modal.kind === 'refresh' ? 'Refresh your file links' : 'Could not prepare the download'}
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {modal.kind === 'refresh' ? 'Your account has access. Reload this page to get fresh download links.' : 'Please try again in a moment.'}
+            </p>
+            <div className="mt-4 flex items-center gap-4">
+              {modal.kind === 'refresh' && <button type="button" onClick={() => window.location.reload()}
+                className="rounded-lg bg-navy px-3 py-2 text-sm font-semibold text-white">Reload files</button>}
+              <button type="button" onClick={close} className="text-sm font-semibold text-navy">Close</button>
+            </div>
+          </div>
+        </div>
       )}
       {modal.open && modal.kind === 'paywall' && (
         <PaywallModal
           user={user}
           slug={modal.datasetSlug}
-          onClose={() => setModal({ open: false, kind: 'paywall', datasetSlug: null })}
+          onClose={close}
         />
       )}
     </Ctx.Provider>
   )
+}
+
+function hasAccess(access: Access, slug: DatasetSlug) {
+  return (access.paid && coveredByUpdates(slug, access.updatesUntil)) || access.datasets.includes(slug)
+}
+
+function signInForFiles() {
+  const { pathname, search, hash } = window.location
+  const next = pathname + search + (hash || (pathname.startsWith('/datasets/') ? '#files' : ''))
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`)
 }
 
 // ─── Unavailable modal ────────────────────────────────────────
@@ -216,7 +221,7 @@ export default function DownloadGateProvider({ children }: { children: React.Rea
 
 function UnavailableModal({ onClose }: { onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
       <div className="bg-[#0D2B45] border border-blue-900/60 rounded-2xl max-w-md w-full p-7 shadow-2xl">
         <div className="flex items-start justify-between mb-4">
           <div>
@@ -261,15 +266,7 @@ function FreePick({ user, slug }: { user: GateUser | null; slug: DatasetSlug | n
   if (!slug) return null
   const name = datasetName(slug)
 
-  if (!user) {
-    return (
-      <div className="bg-[#112236] border border-[#F5B800]/40 rounded-xl p-4 mb-5">
-        <p className="text-white text-sm font-semibold">Free: choose {FREE_DATASET_LIMIT} datasets and keep them</p>
-        <p className="text-blue-300 text-xs mt-1">Create a free account, pick {name} and two more, and download them for every country.</p>
-        <Link href="/signup" className="mt-3 inline-block bg-[#F5B800] text-[#0D2B45] text-xs font-bold px-4 py-2 rounded-lg">Sign up free</Link>
-      </div>
-    )
-  }
+  if (!user || !FREE_PICKABLE.includes(slug)) return null
   const { personal } = user.access
   const picks = personal.picks
   if (personal.left <= 0) {
@@ -286,6 +283,7 @@ function FreePick({ user, slug }: { user: GateUser | null; slug: DatasetSlug | n
       const res = await fetch('/api/account/free-datasets', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ datasets: [slug] }),
       })
+      if (res.status === 401) { signInForFiles(); return }
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.message || 'Could not save your choice')
       track('free_pick', { dataset: slug })
@@ -321,7 +319,7 @@ function PaywallModal({ onClose, user, slug }: { onClose: () => void; user: Gate
   // updates have run out: a pass extends that date, so offer a pass.
   if (user?.access.paid && user.access.updatesUntil) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
+      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
         <div className="bg-[#0D2B45] border border-blue-900/60 rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl">
           <h2 className="text-xl font-bold text-white mb-2">A newer dataset</h2>
           <p className="text-blue-200 text-sm mb-5">
@@ -340,7 +338,7 @@ function PaywallModal({ onClose, user, slug }: { onClose: () => void; user: Gate
     )
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4 overflow-y-auto py-6">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4 overflow-y-auto py-6">
       <div className="bg-[#0D2B45] border border-blue-900/60 rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl">
 
         <div className="flex items-start justify-between mb-6">
@@ -386,7 +384,7 @@ function PaywallModal({ onClose, user, slug }: { onClose: () => void; user: Gate
 
         <div className="flex items-center justify-between">
           <p className="text-blue-500 text-xs">
-            Pay by bank transfer. Account activated within 24 hours.
+            Online checkout through Selar.
           </p>
           <button onClick={onClose} className="text-blue-400 hover:text-white text-sm transition-colors">
             Browse only

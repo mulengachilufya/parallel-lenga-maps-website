@@ -1,287 +1,143 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { motion } from 'framer-motion'
-import {
-  ArrowRight, Download, Clock,
-} from 'lucide-react'
+import { ArrowDownRight, ArrowRight, FileText, Layers3, Search, X } from 'lucide-react'
 import Footer from '@/components/Footer'
-import { DATASETS, LIVE_DATASET_ROUTES, sortDatasetsByTier } from '@/lib/supabase'
-import type { Dataset } from '@/lib/supabase'
-import { IndustryChips, inIndustry } from '@/lib/industries'
+import { DATASETS, LIVE_DATASET_ROUTES, sortDatasetsByTier, type Dataset } from '@/lib/supabase'
+import { INDUSTRIES, IndustryChips, inIndustry } from '@/lib/industries'
+import { datasetSearchText, matchesDatasetQuery } from '@/lib/dataset-search'
+import styles from './catalog.module.css'
 
-// Display order only — every dataset is included with any paid plan now.
-const ORDERED_DATASETS = sortDatasetsByTier(DATASETS)
+type Kind = 'gis' | 'reports'
+type Filters = { kind: Kind; industry: string; query: string }
+const defaults: Filters = { kind: 'gis', industry: 'all', query: '' }
+const datasets = sortDatasetsByTier(DATASETS)
+const searchable = new Map(datasets.map((dataset) => [dataset.id, datasetSearchText(dataset)]))
+const tiles = [
+  { image: 'gis-s2_flats.webp', label: 'Sentinel-2' },
+  { image: 'gis-lulc.webp', label: 'Land cover' },
+  { image: 'gis-watersheds.webp', label: 'Catchments' },
+]
 
-function Badge({ label, color }: { label: string; color?: string }) {
-  return (
-    <span
-      className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold"
-      style={{
-        background: color ? `${color}15` : '#f3f4f6',
-        color: color ?? '#444',
-      }}
-    >
-      {label}
-    </span>
-  )
+function readFilters(): Filters {
+  const params = new URLSearchParams(window.location.search)
+  const industry = params.get('industry')
+  return {
+    kind: params.get('type') === 'reports' ? 'reports' : 'gis',
+    industry: INDUSTRIES.some((item) => item.key === industry) ? industry! : 'all',
+    query: (params.get('q') ?? '').slice(0, 120),
+  }
 }
 
-function DatasetCard({ dataset, isLive }: { dataset: Dataset; isLive: boolean }) {
-  return (
-    <>
-      <div className="h-1.5 w-full" style={{ backgroundColor: dataset.color }} />
-      <div className="p-5">
-        {/* Top row: icon + name + tier pill */}
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0"
-              style={{ backgroundColor: `${dataset.color}15` }}
-            >
-              {dataset.icon}
-            </div>
-            <div className="min-w-0">
-              <span
-                className="text-[10px] font-semibold uppercase tracking-wider block"
-                style={{ color: dataset.color }}
-              >
-                {dataset.category}
-              </span>
-              <h3 className={`text-base font-bold leading-tight mt-0.5 ${isLive ? 'text-navy group-hover:text-primary transition-colors' : 'text-navy'}`}>
-                {dataset.name}
-              </h3>
-            </div>
-          </div>
-          <div className="flex flex-col items-end gap-1 shrink-0">
-            {!isLive && (
-              <span className="flex items-center gap-1 text-[10px] bg-gray-100 text-gray-500 font-semibold px-2 py-0.5 rounded-full">
-                <Clock size={9} /> Soon
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* One sentence: what it is. */}
-        <p className="text-[12.5px] text-gray-600 leading-snug mb-3 line-clamp-1">
-          {dataset.description}
-        </p>
-
-        {/* Metadata badges — one row, wraps */}
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          <Badge label={dataset.format} />
-          <Badge label={dataset.resolution} />
-          {dataset.epsg && <Badge label={dataset.epsg} color={dataset.color} />}
-          {dataset.licence && <Badge label={dataset.licence} />}
-          {dataset.last_update && <Badge label={dataset.last_update} />}
-          {dataset.size_label && <Badge label={dataset.size_label} />}
-        </div>
-
-        {/* CTA */}
-        <div className="mt-4">
-          {isLive ? (
-            <div className="flex items-center gap-2 text-[13px] font-semibold text-primary group-hover:text-accent transition-colors">
-              <Download size={13} />
-              Browse & Download Files
-              <ArrowRight size={13} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 text-[13px] font-medium text-gray-400">
-              <Clock size={13} />
-              Available soon
-            </div>
-          )}
-        </div>
-      </div>
-    </>
-  )
+function Card({ dataset }: { dataset: Dataset }) {
+  const section = LIVE_DATASET_ROUTES[dataset.id]?.split('section=')[1]
+  const contents = <>
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium leading-none text-slate-600">{dataset.category}</p>
+      <h2 className="mt-1.5 font-display text-[16px] font-bold leading-tight text-navy group-hover:text-primary">{dataset.name}</h2>
+      <p className="mt-1 line-clamp-1 text-xs leading-snug text-slate-600">{dataset.description}</p>
+      <p className="mt-2 line-clamp-1 text-[11px] font-medium leading-none text-slate-600">{dataset.format}</p>
+    </div>
+    {section
+      ? <ArrowDownRight aria-hidden="true" size={17} className="mt-1 shrink-0 text-slate-500 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:translate-y-0.5 group-hover:text-navy" />
+      : <span className="mt-1 shrink-0 text-[10px] text-slate-600">Coming soon</span>}
+  </>
+  const className = 'group flex min-h-[102px] items-start justify-between gap-2 rounded-lg border border-slate-200 border-l-[3px] bg-white px-3.5 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition-[border-color,background-color,box-shadow] hover:bg-[#fbfcfd] hover:shadow-sm'
+  const style = { borderLeftColor: dataset.color }
+  return section
+    ? <Link href={`/datasets/${section}`} prefetch={false} className={className} style={style}>{contents}</Link>
+    : <article className={className} style={style}>{contents}</article>
 }
-
-const LIVE_DATASETS = LIVE_DATASET_ROUTES
 
 export default function DatasetsPage() {
-  const [industry, setIndustry] = useState('all')
-  const [kind, setKind] = useState<'gis' | 'reports'>('gis')
-  const shown = inIndustry(ORDERED_DATASETS, industry)
+  const [filters, setFilters] = useState(defaults)
+  const { kind, industry, query } = filters
+
+  useEffect(() => {
+    const sync = () => setFilters(readFilters())
+    sync()
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
+
+  function update(patch: Partial<Filters>) {
+    const next = { ...filters, ...patch }
+    setFilters(next)
+    const url = new URL(window.location.href)
+    next.kind === 'reports' ? url.searchParams.set('type', 'reports') : url.searchParams.delete('type')
+    next.industry !== 'all' ? url.searchParams.set('industry', next.industry) : url.searchParams.delete('industry')
+    next.query.trim() ? url.searchParams.set('q', next.query) : url.searchParams.delete('q')
+    window.history.replaceState(null, '', url)
+  }
+
+  const shown = inIndustry(datasets, industry).filter((dataset) => matchesDatasetQuery(searchable.get(dataset.id) ?? '', query))
+
   return (
     <>
-      {/* Hero — same satellite/orbit visual as the landing page so the
-          story is consistent end-to-end. Higher opacity (15%) than other
-          surfaces so the imagery is felt without competing with the H1. */}
-      <section className="relative pt-32 pb-16 overflow-hidden gradient-primary">
-        <div className="absolute inset-0 opacity-[0.15]">
-          <Image
-            src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=2400&q=80"
-            alt="Satellite view of Africa from orbit"
-            fill
-            className="object-cover"
-            unoptimized
-          />
-        </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="max-w-3xl"
-          >
-            <span className="inline-block bg-accent/20 text-accent text-sm font-semibold px-4 py-2 rounded-full mb-6">
-              GIS Data Bank
-            </span>
-            <h1 className="text-4xl lg:text-5xl font-black text-white mb-6">
-              {DATASETS.length} Professional <span className="text-accent">GIS Datasets</span> for Africa
-            </h1>
-            <p className="text-blue-200 text-lg leading-relaxed">
-              Curated from world-class sources, harmonised to EPSG:4326, and packaged per country
-              for the 54 nations.
-            </p>
-          </motion.div>
+      <main className="min-h-screen bg-[#f5f6f7] pb-14 pt-[5.5rem] sm:pt-[5.75rem]">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <header className="flex min-h-[94px] items-center justify-between gap-6 overflow-hidden rounded-xl border border-slate-200 bg-[#ecf1f2] pl-4 sm:pl-6">
+            <div className="shrink-0 py-4">
+              <h1 className="font-display text-[clamp(1.65rem,3vw,2.65rem)] font-bold leading-[1.08] tracking-tight text-navy">Download GIS data</h1>
+              <p className="mt-2 text-xs text-slate-700 sm:text-sm">{datasets.length} datasets · 54 African countries</p>
+            </div>
+            <div aria-hidden="true" className="relative hidden h-[94px] w-[46%] sm:flex">
+              {tiles.map((tile) => <div key={tile.image} className={`relative min-w-0 flex-1 overflow-hidden border-l border-white/80 first:border-0 ${styles.raster}`}>
+                <Image src={`/images/mosaic/${tile.image}`} alt="" fill sizes="(min-width: 640px) 165px, 1px"
+                  className="object-cover" />
+                <span className="absolute bottom-2 left-2 rounded-sm bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-medium text-white">{tile.label}</span>
+              </div>)}
+            </div>
+          </header>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="flex flex-wrap gap-8 mt-10"
-          >
-            {[
-              { val: '54',                 label: 'Countries' },
-              { val: `${DATASETS.length}`, label: 'Datasets' },
-              { val: 'EPSG:4326',          label: 'Harmonised CRS' },
-              { val: '5+',                 label: 'Formats' },
-            ].map((s) => (
-              <div key={s.label} className="text-center">
-                <div className="text-2xl font-black text-accent">{s.val}</div>
-                <div className="text-xs text-blue-200 uppercase tracking-wider mt-0.5">{s.label}</div>
-              </div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Dataset Grid */}
-      <section className="py-16 lg:py-24 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-14"
-          >
-            <h2 className="text-3xl font-black text-navy mb-3">Browse All Datasets</h2>
-            <p className="text-gray-500 max-w-lg mx-auto">
-              Click any dataset to explore and download country-level files.
-            </p>
-          </motion.div>
-
-          <div className="mb-6 flex justify-center">
-            <div className="inline-flex rounded-full border border-gray-200 bg-white p-1" role="tablist" aria-label="Product type">
-              {([['gis', 'GIS data (for QGIS / ArcGIS)'], ['reports', 'Ready-made reports (PDF)']] as const).map(([k, label]) => (
-                <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${kind === k ? 'bg-navy text-white' : 'text-gray-600 hover:text-navy'}`}>
-                  {label}
+          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="Catalog type">
+              {([['gis', 'GIS data', Layers3], ['reports', 'PDF reports', FileText]] as const).map(([key, label, Icon]) => (
+                <button key={key} type="button" aria-pressed={kind === key} onClick={() => update({ kind: key })}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${kind === key ? 'bg-navy text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
+                  <Icon size={14} aria-hidden="true" />{label}
                 </button>
               ))}
             </div>
+            {kind === 'gis' && <div className="relative min-w-[min(100%,15rem)] flex-1">
+              <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input type="search" aria-label="Search datasets" placeholder="Search datasets, e.g. groundwater, CHIRPS, GeoPackage"
+                value={query} maxLength={120} onChange={(event) => update({ query: event.target.value })}
+                className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-navy outline-none placeholder:text-slate-500 focus:border-primary focus:ring-1 focus:ring-primary [&::-webkit-search-cancel-button]:hidden" />
+              {query && <button type="button" aria-label="Clear search" onClick={() => update({ query: '' })}
+                className="absolute inset-y-0 right-0 grid w-9 place-items-center text-slate-600 hover:text-navy"><X size={16} /></button>}
+            </div>}
           </div>
 
-          {kind === 'reports' ? (
-            <div className="mx-auto max-w-4xl grid gap-8 md:grid-cols-2 items-center bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-              <Image src="/images/reports/zambia-profile-1.png" alt="Page 1 of the Zambia Country Data Profile: key figures and four district maps"
-                width={662} height={936} className="w-full h-auto rounded-lg border border-gray-200" />
-              <div>
-                <span className="inline-block text-xs font-bold uppercase tracking-wider text-[#6d28d9] mb-2">No GIS software needed</span>
-                <h3 className="text-2xl font-black text-navy mb-3">Country Data Profiles</h3>
-                <p className="text-gray-600 text-sm leading-relaxed mb-4">
-                  One PDF per country, ready to read, print or put in a proposal: key figures, district maps of population,
-                  rainfall, solar potential and forest loss, top crops, power plants already built, and a table of every district.
-                </p>
-                <ul className="text-sm text-gray-600 space-y-1 mb-5 list-disc pl-5">
-                  <li>All 54 African countries</li>
-                  <li>Built from the GIS datasets in this catalogue, sources on every report</li>
-                  <li>Need the data behind a figure? Switch to GIS data</li>
-                </ul>
-                <Link href="/dashboard?section=country-profiles"
-                  className="inline-flex items-center gap-2 rounded-xl bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-primary">
-                  Choose a country <ArrowRight size={15} />
+          {kind === 'gis' ? (
+            <section aria-label="GIS datasets" className="mt-2.5">
+              <IndustryChips value={industry} onChange={(value) => update({ industry: value })} />
+              <p className="mb-2 mt-0.5 text-[11px] font-medium text-slate-600" role="status">{shown.length} dataset{shown.length !== 1 ? 's' : ''}</p>
+              {shown.length ? <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {shown.map((dataset) => <div key={dataset.id} className={styles.card}><Card dataset={dataset} /></div>)}
+              </div> : <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-700">
+                <p>No datasets match this search and category.</p>
+                <button type="button" onClick={() => update({ query: '', industry: 'all' })}
+                  className="mt-2 font-semibold text-primary underline underline-offset-2">Clear filters</button>
+              </div>}
+            </section>
+          ) : (
+            <section aria-label="PDF reports" className="mt-4 flex max-w-3xl flex-wrap items-center gap-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+              <Image src="/images/reports/zambia-profile-1.png" alt="Sample Zambia country report"
+                width={120} height={170} className="rounded border border-slate-200" />
+              <div className="min-w-56 flex-1">
+                <h2 className="font-display text-xl font-bold text-navy">Country data profiles</h2>
+                <p className="mb-3 mt-1 text-sm text-slate-600">District maps and key figures in a PDF for each of Africa’s 54 countries.</p>
+                <Link href="/datasets/country-profiles" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">
+                  Browse country reports <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               </div>
-            </div>
-          ) : (
-          <>
-          <div className="mb-8">
-            <IndustryChips value={industry} onChange={setIndustry} />
-            {industry !== 'all' && (
-              <p className="mt-2 text-xs text-gray-500">{shown.length} datasets useful for this industry</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {shown.map((dataset, i) => {
-              const isLive = dataset.id in LIVE_DATASETS
-
-              return (
-                <motion.div
-                  key={dataset.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: Math.min(i * 0.04, 0.4) }}
-                >
-                  {isLive ? (
-                    <Link
-                      href={LIVE_DATASETS[dataset.id]}
-                      replace
-                      className="group block bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 overflow-hidden h-full"
-                    >
-                      <DatasetCard dataset={dataset} isLive={isLive} />
-                    </Link>
-                  ) : (
-                    <div className="block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden h-full">
-                      <DatasetCard dataset={dataset} isLive={isLive} />
-                    </div>
-                  )}
-                </motion.div>
-              )
-            })}
-          </div>
-          </>
+            </section>
           )}
         </div>
-      </section>
-
-      {/* CTA */}
-      <section className="py-16 gradient-primary">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-          >
-            <h2 className="text-3xl font-black text-white mb-4">Ready to Download?</h2>
-            <p className="text-blue-200 text-lg mb-8">
-              Head to the download portal to browse files by country and admin level.
-            </p>
-            <div className="flex flex-wrap justify-center gap-4">
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 bg-accent text-navy font-bold px-8 py-4 rounded-xl hover:bg-yellow-400 transition-all"
-              >
-                <Download size={18} />
-                Go to Downloads
-              </Link>
-              <Link
-                href="/pricing"
-                className="inline-flex items-center gap-2 bg-white/10 text-white font-semibold px-8 py-4 rounded-xl border border-white/20 hover:bg-white/20 transition-all"
-              >
-                View Pricing Plans
-              </Link>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
+      </main>
       <Footer />
     </>
   )

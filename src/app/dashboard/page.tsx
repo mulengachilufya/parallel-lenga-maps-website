@@ -4,9 +4,10 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Loader2, ArrowLeft, Globe2, FileDown, Lock, Users, ChevronDown } from 'lucide-react'
+import { Loader2, ArrowLeft, Lock, Users, ChevronDown } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import DownloadGateProvider from '@/contexts/DownloadGateContext'
+import { datasetSearchText, matchesDatasetQuery } from '@/lib/dataset-search'
 import FreeDatasetPicker from '@/components/FreeDatasetPicker'
 import PendingInvites from '@/components/PendingInvites'
 import MyOrders from '@/components/MyOrders'
@@ -20,23 +21,11 @@ import {
   FREE_DATASET_LIMIT, PLANS, PASS_MONTH_PRICE, coveredByUpdates, PLAN_ORDER, PLAN_CARD_UI, getUserState, planCtaHref,
   type TierSlug, type UserState
 } from '@/lib/pricing'
-import { BUNDLE_DATASETS, DATASET_SECTIONS, type DatasetSectionId } from '@/lib/dataset-sections'
+import { DATASET_SECTIONS, hasContinentalBundle, type DatasetSectionId } from '@/lib/dataset-sections'
 import { DATASETS, LIVE_DATASET_ROUTES, sortDatasetsByTier } from '@/lib/supabase'
-import { track } from '@/lib/analytics'
 
-// Dataset section components
-import AdminBoundariesList  from '@/components/AdminBoundariesList'
-import HydrologyList        from '@/components/HydrologyList'
-import RiversList           from '@/components/RiversList'
-import WatershedsList       from '@/components/WatershedsList'
-import RainfallClimateList  from '@/components/RainfallClimateList'
-import AquiferList          from '@/components/AquiferList'
-import LulcList             from '@/components/LulcList'
-import PopulationList       from '@/components/PopulationList'
-import ProtectedAreasList   from '@/components/ProtectedAreasList'
-import RoadsList            from '@/components/RoadsList'
-import SoilList             from '@/components/SoilList'
-import CatalogList          from '@/components/CatalogList'
+import DatasetSectionFiles from '@/components/DatasetSectionFiles'
+import ContinentalBundle from '@/components/ContinentalBundle'
 
 // ─── Plan style tokens ────────────────────────────────────────
 const PLAN_STYLE: Record<string, {
@@ -44,62 +33,6 @@ const PLAN_STYLE: Record<string, {
   priceColor: string; btnBg: string;
 }> = {
   free: { bg: '#F1EFE8', border: '#B4B2A9', nameColor: '#5F5E5A', priceColor: '#444441', btnBg: '#5F5E5A' },
-}
-
-// ─── Section registry ─────────────────────────────────────────
-// Every live dataset section maps to a component.
-// The component always renders — access control happens inside
-// each component's download button via DownloadGateContext.
-const SECTIONS: Record<DatasetSectionId, () => React.ReactNode> = {
-  'admin-boundaries': () => <AdminBoundariesList />,
-  'rivers': () => <RiversList />,
-  'rainfall': () => <><CatalogList slug="rainfall" hideWhenEmpty /><div className="mt-8"><RainfallClimateList layerType="rainfall" /></div></>,
-  'temperature': () => <RainfallClimateList layerType="temperature" />,
-  'drought-index': () => <RainfallClimateList layerType="drought_index" />,
-  'aquifer': () => <AquiferList />,
-  'protected-areas': () => <ProtectedAreasList />,
-  'watersheds': () => <WatershedsList />,
-  'population': () => <><PopulationList /><div className="mt-8"><CatalogList slug="population" hideWhenEmpty /></div></>,
-  'roads': () => <><CatalogList slug="roads" hideWhenEmpty /><div className="mt-8"><RoadsList /></div></>,
-  'lulc': () => <LulcList />,
-  'lakes': () => <HydrologyList layerType="lakes" />,
-  'soil': () => <SoilList />,
-  'crop-production': () => <CatalogList slug="crop-production" />,
-  'tree-cover-loss': () => <CatalogList slug="tree-cover-loss" />,
-  'soil-nutrients': () => <CatalogList slug="soil-nutrients" />,
-  'mining-geology': () => <CatalogList slug="mining-geology" />,
-  'solar-wind': () => <CatalogList slug="solar-wind" />,
-  'crop-suitability': () => <CatalogList slug="crop-suitability" />,
-  'built-up': () => <CatalogList slug="built-up" />,
-  'country-profiles': () => <CatalogList slug="country-profiles" />,
-  'power-plants': () => <CatalogList slug="power-plants" />,
-  'rivers-hydro': () => <HydrologyList layerType="rivers" />,
-}
-
-// Map LIVE_DATASET_ROUTES section params to SECTIONS keys
-const ROUTE_TO_SECTION: Record<string, string> = {
-  'admin-boundaries': 'admin-boundaries',
-  'rivers':           'rivers',
-  'lulc':             'lulc',
-  'drought-index':    'drought-index',
-  'aquifer':          'aquifer',
-  'population':       'population',
-  'roads':            'roads',
-  'soil':             'soil',
-  'protected-areas':  'protected-areas',
-  'watersheds':       'watersheds',
-  'rainfall':         'rainfall',
-  'temperature':      'temperature',
-  'lakes':            'lakes',
-  'crop-production':  'crop-production',
-  'tree-cover-loss':  'tree-cover-loss',
-  'soil-nutrients':   'soil-nutrients',
-  'mining-geology':   'mining-geology',
-  'solar-wind':       'solar-wind',
-  'power-plants':     'power-plants',
-  'country-profiles': 'country-profiles',
-  'crop-suitability': 'crop-suitability',
-  'built-up':         'built-up',
 }
 
 // ─── Pricing-style plan card ──────────────────────────────────
@@ -339,179 +272,16 @@ function MainPanel({ step, title, text, cta, href, delay = 0, children }: {
   )
 }
 
-// ─── Continental bundle CTA ───────────────────────────────────
-// Visible to EVERYONE on a dataset section page (it drives upgrades), but the
-// download itself is Max/Enterprise-only. Non-Max users who click get a popup
-// explaining it's a Max feature; Max/Enterprise users get the real file —
-// ONE combined GeoPackage that merges all 54 countries into a single layer
-// with attribute tables embedded, ready to drop straight into QGIS. The
-// combined file is pre-built offline and served as a presigned URL by
-// /api/datasets/:id/bundle. We use the same anchor-download pattern as the
-// per-country buttons (R2 serves the .gpkg with a binary content type).
-// Datasets that have a pre-built Africa-wide bundle in R2. Vector layers merge
-// into one GeoPackage; the coarse (~5 km) climate rasters mosaic into one COG.
-// LULC (10 m), soil (250 m) and lakes are deliberately excluded — the first two
-// are too large to host as a single continental file (per-country only), and
-// lakes has no source data yet.
-
-
-function ContinentalBundle({ datasetSlug, userState, allowed }: { datasetSlug: string; userState: UserState; allowed: boolean }) {
-  const [busy,     setBusy]     = useState(false)
-  const [error,    setError]    = useState('')
-  const [notReady, setNotReady] = useState(false)
-  const [result,   setResult]   = useState<{ file_count: number; size_mb: number; format: string } | null>(null)
-  const [showGate, setShowGate] = useState(false)
-
-  // Paid accounts get every bundle; free accounts get the bundles of the
-  // datasets they picked.
-  const isPaid = allowed
-
-  async function handleClick() {
-    // Everyone can see the card; only paid accounts can download it.
-    if (!isPaid) {
-      track('continental_bundle_gated', { dataset: datasetSlug, user_state: userState })
-      setShowGate(true)
-      return
-    }
-
-    setBusy(true); setError(''); setNotReady(false); setResult(null)
-    track('continental_bundle_requested', { dataset: datasetSlug })
-    try {
-      const res  = await fetch(`/api/datasets/${datasetSlug}/bundle`)
-      const body = await res.json().catch(() => ({}))
-
-      if (res.status === 403) { setShowGate(true); return }                       // server backstop
-      if (res.status === 404 && body.error === 'bundle_not_ready') { setNotReady(true); return }
-      if (!res.ok) {
-        setError(body.message || body.error || `Bundle failed (HTTP ${res.status})`)
-        return
-      }
-
-      // Trigger the real file download (presigned R2 URL → cross-origin .gpkg).
-      const link    = document.createElement('a')
-      link.href     = body.bundle.download_url
-      link.download = body.bundle.filename ?? `${datasetSlug}_africa.gpkg`
-      document.body.appendChild(link); link.click(); link.remove()
-
-      setResult({
-        file_count: body.dataset?.file_count ?? 0,
-        size_mb:    body.bundle?.total_size_mb ?? 0,
-        format:     body.bundle?.format ?? 'GeoPackage',
-      })
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unexpected error.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      <div className="mb-4 bg-gradient-to-br from-purple-50 to-blue-50 border border-purple-100 rounded-2xl p-4">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-purple-100 flex items-center justify-center text-purple-700 shrink-0">
-            <Globe2 size={18} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-navy">
-              Continental bundle <span className="text-[10px] uppercase tracking-wider text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded ml-1">Africa-wide</span>
-            </p>
-            <p className="text-xs text-gray-600 leading-snug mt-0.5">
-              Available coverage combined into one file, ready to open in QGIS.
-            </p>
-            {result && (
-              <p className="text-xs text-green-700 mt-2 font-medium">
-                ✓ {result.format} downloading · {result.file_count} countries · ~{result.size_mb.toLocaleString()} MB
-              </p>
-            )}
-            {notReady && (
-              <p className="text-xs text-amber-700 mt-2 font-medium">
-                This combined file is being prepared — per-country downloads are available below in the meantime.
-              </p>
-            )}
-            {error && (
-              <p className="text-xs text-red-700 mt-2 font-medium">{error}</p>
-            )}
-          </div>
-          <button
-            onClick={handleClick}
-            disabled={busy}
-            className="shrink-0 inline-flex items-center gap-1.5 bg-[#534AB7] hover:bg-[#3C3489] disabled:opacity-60 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
-          >
-            {busy ? <Loader2 size={13} className="animate-spin" /> : <FileDown size={13} />}
-            {busy ? 'Preparing…' : 'Download bundle'}
-          </button>
-        </div>
-      </div>
-
-      {showGate && (
-        <BundleMaxGate datasetSlug={datasetSlug} onClose={() => setShowGate(false)} />
-      )}
-    </>
-  )
-}
-
-// Max-only popup for the continental bundle. This gate is tier-specific to Max
-// — distinct from the per-dataset PaywallModal, because the dataset itself may
-// sit on a lower tier (a Starter user can download rainfall country-by-country)
-// while the whole-of-Africa bundle is always a Max/Enterprise feature.
-function BundleMaxGate({ datasetSlug, onClose }: { datasetSlug: string; onClose: () => void }) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-[#0D2B45] border border-blue-900/60 rounded-2xl max-w-md w-full p-7 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#534AB7]/25 flex items-center justify-center text-[#AFA9EC] shrink-0">
-              <Lock size={17} />
-            </div>
-            <h2 className="text-lg font-bold text-white leading-tight">
-              Get full access to download this
-            </h2>
-          </div>
-          <button onClick={onClose} className="text-blue-500 hover:text-white transition-colors ml-3 text-xl leading-none">✕</button>
-        </div>
-
-        <p className="text-blue-300 text-sm leading-relaxed mb-5">
-          Downloading the continental bundle needs a paid plan, or this
-          dataset as one of your 3 free datasets (choose them on your dashboard, or with any
-          download button on this page). Paid plans: every dataset, every country.
-        </p>
-
-        <div className="grid grid-cols-2 gap-2.5 mb-4">
-          {PLAN_ORDER.map((slug) => (
-            <Link
-              key={slug}
-              href={planCtaHref(slug)}
-              onClick={() => { track('continental_bundle_gate_cta_clicked', { dataset: datasetSlug, plan: slug }); onClose() }}
-              className="text-center bg-[#534AB7] hover:bg-[#3C3489] text-white text-sm font-semibold py-2.5 rounded-lg transition-colors"
-            >
-              {PLANS[slug].name} · {PLANS[slug].priceLabel}
-            </Link>
-          ))}
-        </div>
-        <button onClick={onClose} className="w-full text-blue-400 hover:text-white text-sm transition-colors px-2">
-          Not now
-        </button>
-      </div>
-    </div>
-  )
-}
-
 // ─── Main page ────────────────────────────────────────────────
 
 function DashboardContent() {
   const router      = useRouter()
   const params      = useSearchParams()
   const sectionKey  = params.get('section')
-  const sectionId = sectionKey ? ROUTE_TO_SECTION[sectionKey] ?? sectionKey : ''
+  const sectionId = sectionKey ?? ''
   const sectionData = Object.hasOwn(DATASET_SECTIONS, sectionId) ? DATASET_SECTIONS[sectionId as DatasetSectionId] : null
 
+  const [datasetQuery, setDatasetQuery] = useState('')
   const [loading,   setLoading]   = useState(true)
   const [userState, setUserState] = useState<UserState>('free')
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
@@ -685,6 +455,7 @@ function DashboardContent() {
   const isPaid    = !isFree
   const planLabel = isFree ? 'Free' : PLANS[userState as TierSlug]?.name ?? ''
   const planPrice = isPaid ? PLANS[userState as TierSlug]?.priceLabel : null
+  const matchingDatasets = sortDatasetsByTier(DATASETS).filter((dataset) => matchesDatasetQuery(datasetSearchText(dataset), datasetQuery))
 
   // ── Section view ──────────────────────────────────────────
   if (sectionData) {
@@ -727,12 +498,12 @@ function DashboardContent() {
               and soil (250 m) are per-country only — an Africa-wide mosaic at
               native resolution is far too large to host/download — so we don't
               tease a bundle that will never exist for them. */}
-          {sectionKey && BUNDLE_DATASETS.has(sectionKey) && (
-            <ContinentalBundle datasetSlug={sectionKey} userState={userState} allowed={canGet(sectionKey)} />
+          {hasContinentalBundle(sectionId) && (
+            <ContinentalBundle datasetSlug={sectionId} />
           )}
 
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            {SECTIONS[sectionId as DatasetSectionId]()}
+            <DatasetSectionFiles key={sectionId} section={sectionId as DatasetSectionId} />
           </div>
           <div className="mt-6"><RequestDataCta tone="light" /></div>
         </div>
@@ -885,14 +656,18 @@ function DashboardContent() {
 
         {/* Dataset grid */}
         <div className="mb-6">
-          <h2 className="text-lg font-bold text-navy mb-1">Every dataset, in detail</h2>
+          <h2 className="text-lg font-bold text-navy mb-1">Datasets</h2>
           <p className="text-sm text-gray-500">
-            Click any dataset to browse country files. Paid plans download everything; the free plan downloads your 3 chosen datasets.
+            Browse country files or search by dataset name, source, or format.
           </p>
+          <input type="search" aria-label="Search dashboard datasets" placeholder="Search datasets"
+            value={datasetQuery} onChange={(event) => setDatasetQuery(event.target.value)}
+            className="mt-3 w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+          {!matchingDatasets.length && <p role="status" className="mt-3 text-sm text-slate-600">No matching datasets.</p>}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {sortDatasetsByTier(DATASETS)
+          {matchingDatasets
             .map((dataset) => ({ dataset, mine: isFree && freeSet.has(String(LIVE_DATASET_ROUTES[dataset.id]).split('section=')[1] as never) }))
             // A free account's chosen datasets come first, then everything else in tier order.
             .sort((a, b) => Number(b.mine) - Number(a.mine))

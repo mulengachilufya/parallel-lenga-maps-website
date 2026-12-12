@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, Download, MapPin, Search } from 'lucide-react'
 import type { AdminBoundary } from '@/app/api/admin-boundaries/route'
 import { useDownloadGate } from '@/contexts/DownloadGateContext'
+import { startDownload } from '@/components/DatasetReport'
 
 const ADMIN_LEVEL_LABELS: Record<number, string> = {
   0: 'Country Outline',
@@ -87,7 +88,7 @@ export default function AdminBoundariesList({
     if (!boundary.download_url) { notifyUnavailable('admin-boundaries'); return }
     if (!(await consumeDownload('admin-boundaries', boundary.country))) return
     setDownloading(boundary.id)
-    window.open(boundary.download_url, '_blank')
+    startDownload(boundary.download_url)
     setTimeout(() => setDownloading(null), 2000)
   }
 

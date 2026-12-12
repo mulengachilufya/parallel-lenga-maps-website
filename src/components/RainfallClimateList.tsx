@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import { Download, Search, CloudRain, Thermometer, AlertTriangle } from 'lucide-react'
 import type { RainfallClimateLayer } from '@/app/api/rainfall-climate/route'
 import { useDownloadGate } from '@/contexts/DownloadGateContext'
-import { isoFromKey, ReportButton, useDatasetReports } from '@/components/DatasetReport'
+import { startDownload, isoFromKey, ReportButton, useDatasetReports } from '@/components/DatasetReport'
 
 // ─── Per-type styling ───────────────────────────────────────────────────────
 
@@ -120,7 +120,7 @@ export default function RainfallClimateList({
     if (!layer.download_url) { notifyUnavailable(slug); return }
     if (!(await consumeDownload(slug, layer.country))) return
     setDownloading(layer.id)
-    window.open(layer.download_url, '_blank')
+    startDownload(layer.download_url)
     setTimeout(() => setDownloading(null), 1000)
   }
 

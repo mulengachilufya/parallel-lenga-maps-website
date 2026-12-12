@@ -24,9 +24,9 @@ export function IndustryChips({ value, onChange, dark = false }: { value: string
   const on = dark ? 'bg-[#F5B800] text-[#0D2B45] border-[#F5B800]' : 'bg-navy text-white border-navy'
   const off = dark ? 'bg-white/10 text-white border-white/20 hover:bg-white/20' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400'
   return (
-    <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="Filter datasets by industry">
+    <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Filter datasets by industry">
       {[{ key: 'all', label: 'All industries' }, ...INDUSTRIES].map((i) => (
-        <button key={i.key} type="button" role="tab" aria-selected={value === i.key}
+        <button key={i.key} type="button" aria-pressed={value === i.key}
           onClick={() => onChange(i.key)} className={`${base} ${value === i.key ? on : off}`}>
           {i.label}
         </button>

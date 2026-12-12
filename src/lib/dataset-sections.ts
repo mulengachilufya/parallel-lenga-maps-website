@@ -1,3 +1,5 @@
+import type { DatasetSlug } from './pricing'
+
 // Shared labels for the dashboard and the QGIS catalog.
 export const DATASET_SECTIONS = {
   'admin-boundaries': { icon: '🗺️', name: 'Administrative Boundaries', description: 'geoBoundaries · ZIP archives · Available administrative levels vary by country' },
@@ -32,3 +34,7 @@ export const BUNDLE_DATASETS = new Set<string>([
   'rivers', 'roads', 'watersheds', 'lakes',
   'rainfall', 'drought-index',
 ])
+
+export function hasContinentalBundle(section: string): section is DatasetSlug {
+  return BUNDLE_DATASETS.has(section)
+}

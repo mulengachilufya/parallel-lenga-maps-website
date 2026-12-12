@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { Download, Search, Map } from 'lucide-react'
 import type { HydrologyLayer } from '@/app/api/hydrology/route'
 import { useDownloadGate } from '@/contexts/DownloadGateContext'
+import { startDownload } from '@/components/DatasetReport'
 
 interface WatershedsListProps {
   userPlan?:  string
@@ -46,7 +47,7 @@ export default function WatershedsList({ userPlan = 'starter' }: WatershedsListP
   if (!river.download_url) { notifyUnavailable('watersheds'); return }
   if (!(await consumeDownload('watersheds', river.country))) return
   setDownloading(river.id)
-  window.open(river.download_url, '_blank')
+  startDownload(river.download_url)
   setTimeout(() => setDownloading(null), 1000)
 }
 

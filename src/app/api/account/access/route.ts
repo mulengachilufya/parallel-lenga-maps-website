@@ -6,11 +6,17 @@
  */
 import { NextResponse } from 'next/server'
 import { callerAccess } from '@/lib/dataset-access'
+import { createServerSupabase } from '@/lib/supabase-server'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const access = await callerAccess()
-  if (!access) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
-  return NextResponse.json(access, { headers: { 'Cache-Control': 'no-store' } })
+  const supabase = await createServerSupabase()
+  const { data: { user }, error } = await supabase.auth.getUser()
+  const headers = { 'Cache-Control': 'no-store' }
+  if (error && (error.name === 'AuthRetryableFetchError' || error.status === 429 || (error.status ?? 0) >= 500)) {
+    return NextResponse.json({ error: 'access_temporarily_unavailable' }, { status: 503, headers })
+  }
+  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers })
+  return NextResponse.json(await callerAccess(user.id), { headers })
 }

@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { Download, Search, Route } from 'lucide-react'
 import type { RoadLayer } from '@/app/api/roads/route'
 import { useDownloadGate } from '@/contexts/DownloadGateContext'
+import { startDownload } from '@/components/DatasetReport'
 
 interface RoadsListProps {
   userPlan?:  string
@@ -45,7 +46,7 @@ export default function RoadsList({ userPlan = 'starter' }: RoadsListProps) {
   if (!layer.download_url) { notifyUnavailable('roads'); return }
   if (!(await consumeDownload('roads', layer.country))) return
   setDownloading(layer.id)
-  window.open(layer.download_url, '_blank')
+  startDownload(layer.download_url)
   setTimeout(() => setDownloading(null), 1000)
 }
 

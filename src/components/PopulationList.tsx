@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { Download, Search, Users, ExternalLink } from 'lucide-react'
 import type { PopulationSettlementsLayer } from '@/app/api/population-settlements/route'
 import { useDownloadGate } from '@/contexts/DownloadGateContext'
+import { startDownload } from '@/components/DatasetReport'
 
 interface PopulationListProps {
   userPlan?: string
@@ -54,7 +55,7 @@ export default function PopulationList({ userPlan = 'starter' }: PopulationListP
   if (!layer.download_url) { notifyUnavailable('population'); return }
   if (!(await consumeDownload('population', layer.country))) return
   setDownloading(layer.id)
-  window.open(layer.download_url, '_blank')
+  startDownload(layer.download_url)
   setTimeout(() => setDownloading(null), 1000)
 }
 

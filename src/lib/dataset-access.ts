@@ -41,7 +41,8 @@ export async function callerCanDownloadDataset(slug: DatasetSlug): Promise<boole
 export const DATASET_DOWNLOAD_TTL = 3600
 
 export function signDatasetFile(key: string, options: { expiresIn?: number; fileName?: string } = {}) {
-  return getDownloadUrl(key, options.expiresIn ?? DATASET_DOWNLOAD_TTL, options.fileName)
+  const fileName = options.fileName || key.split('/').at(-1)
+  return getDownloadUrl(key, options.expiresIn ?? DATASET_DOWNLOAD_TTL, fileName)
 }
 
 /** Preserve each legacy listing's metadata and response shape. */

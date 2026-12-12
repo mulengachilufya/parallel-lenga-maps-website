@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import { Download, Search, Layers } from 'lucide-react'
 import type { SoilLayer } from '@/app/api/soil/route'
 import { useDownloadGate } from '@/contexts/DownloadGateContext'
-import { ReportButton, useDatasetReports } from '@/components/DatasetReport'
+import { startDownload, ReportButton, useDatasetReports } from '@/components/DatasetReport'
 
 interface SoilListProps {
   userPlan?:  string
@@ -47,7 +47,7 @@ export default function SoilList({ userPlan = 'starter' }: SoilListProps) {
   if (!layer.download_url) { notifyUnavailable('soil'); return }
   if (!(await consumeDownload('soil', layer.country))) return
   setDownloading(layer.id)
-  window.open(layer.download_url, '_blank')
+  startDownload(layer.download_url)
   setTimeout(() => setDownloading(null), 1000)
 }
 

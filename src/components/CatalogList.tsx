@@ -82,7 +82,7 @@ export default function CatalogList({ slug, hideWhenEmpty = false }: { slug: Dat
 
       <div className="relative mb-4">
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-        <input type="text" placeholder="Search by country…" value={query} onChange={(e) => setQuery(e.target.value)}
+        <input type="text" aria-label="Search by country" placeholder="Search by country…" value={query} onChange={(e) => setQuery(e.target.value)}
           className="w-full pl-10 pr-20 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-gray-400/30 placeholder:text-gray-400" />
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">{byCountry.length} of {countries}</span>
       </div>
@@ -102,7 +102,7 @@ export default function CatalogList({ slug, hideWhenEmpty = false }: { slug: Dat
                   : 'bg-[#0D2B45] text-white hover:bg-[#163d5f]'}`}>
                 <span className="min-w-0">
                   <span className="block font-semibold truncate">{f.label}</span>
-                  <span className={`block text-[11px] ${hasAccess && downloading !== f.id ? 'text-white/70' : 'opacity-70'}`}>Download GIS file · {f.file_format} · {f.file_size_mb} MB</span>
+                  <span className={`block text-[11px] ${hasAccess && downloading !== f.id ? 'text-white/70' : 'opacity-70'}`}>{showReports ? 'GIS file' : 'Country report'} · {f.file_format} · {f.file_size_mb} MB</span>
                 </span>
                 <span className="shrink-0">{!hasAccess ? '🔒' : downloading === f.id ? '✓' : <Download size={13} />}</span>
               </button>
