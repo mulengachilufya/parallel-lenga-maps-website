@@ -1,4 +1,5 @@
 import type { Dataset } from '@/lib/supabase'
+import { DATASET_FORMATS, datasetSection } from '@/lib/dataset-formats'
 
 const keywords: Record<number, string> = {
   1: 'adm0 adm1 adm2 districts provinces wards administrative units borders census boundaries',
@@ -29,8 +30,10 @@ const normalize = (input: string) => input.toLowerCase().normalize('NFKD')
   .replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
 export function datasetSearchText(dataset: Dataset) {
+  const section = datasetSection(dataset.id)
   return normalize([
-    dataset.name, dataset.category, dataset.description, dataset.source, dataset.format,
+    dataset.name, dataset.category, dataset.description, dataset.source,
+    ...(section ? DATASET_FORMATS[section] : [dataset.format]),
     dataset.resolution, dataset.epsg, dataset.licence, keywords[dataset.id],
     ...dataset.sources?.flatMap((source) => [source.name, source.institution, source.contribution]) ?? [],
   ].filter(Boolean).join(' '))

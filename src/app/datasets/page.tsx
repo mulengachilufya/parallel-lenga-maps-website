@@ -5,7 +5,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowDownRight, ArrowRight, FileText, Layers3, Search, X } from 'lucide-react'
 import Footer from '@/components/Footer'
-import { DATASETS, LIVE_DATASET_ROUTES, sortDatasetsByTier, type Dataset } from '@/lib/supabase'
+import { DATASETS, sortDatasetsByTier, type Dataset } from '@/lib/supabase'
+import { DATASET_FORMATS, datasetSection } from '@/lib/dataset-formats'
 import { INDUSTRIES, IndustryChips, inIndustry } from '@/lib/industries'
 import { datasetSearchText, matchesDatasetQuery } from '@/lib/dataset-search'
 import styles from './catalog.module.css'
@@ -15,11 +16,6 @@ type Filters = { kind: Kind; industry: string; query: string }
 const defaults: Filters = { kind: 'gis', industry: 'all', query: '' }
 const datasets = sortDatasetsByTier(DATASETS)
 const searchable = new Map(datasets.map((dataset) => [dataset.id, datasetSearchText(dataset)]))
-const tiles = [
-  { image: 'gis-s2_flats.webp', label: 'Sentinel-2' },
-  { image: 'gis-lulc.webp', label: 'Land cover' },
-  { image: 'gis-watersheds.webp', label: 'Catchments' },
-]
 
 function readFilters(): Filters {
   const params = new URLSearchParams(window.location.search)
@@ -31,24 +27,32 @@ function readFilters(): Filters {
   }
 }
 
-function Card({ dataset }: { dataset: Dataset }) {
-  const section = LIVE_DATASET_ROUTES[dataset.id]?.split('section=')[1]
-  const contents = <>
-    <div className="min-w-0">
-      <p className="text-[11px] font-medium leading-none text-slate-600">{dataset.category}</p>
-      <h2 className="mt-1.5 font-display text-[16px] font-bold leading-tight text-navy group-hover:text-primary">{dataset.name}</h2>
-      <p className="mt-1 line-clamp-1 text-xs leading-snug text-slate-600">{dataset.description}</p>
-      <p className="mt-2 line-clamp-1 text-[11px] font-medium leading-none text-slate-600">{dataset.format}</p>
-    </div>
-    {section
-      ? <ArrowDownRight aria-hidden="true" size={17} className="mt-1 shrink-0 text-slate-500 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:translate-y-0.5 group-hover:text-navy" />
-      : <span className="mt-1 shrink-0 text-[10px] text-slate-600">Coming soon</span>}
-  </>
-  const className = 'group flex min-h-[102px] items-start justify-between gap-2 rounded-lg border border-slate-200 border-l-[3px] bg-white px-3.5 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:transition-[border-color,background-color,box-shadow] hover:bg-[#fbfcfd] hover:shadow-sm'
-  const style = { borderLeftColor: dataset.color }
-  return section
-    ? <Link href={`/datasets/${section}`} prefetch={false} className={className} style={style}>{contents}</Link>
-    : <article className={className} style={style}>{contents}</article>
+function Card({ dataset, index }: { dataset: Dataset; index: number }) {
+  const section = datasetSection(dataset.id)
+  if (!section) {
+    return (
+      <article className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <h2 className="font-display text-base font-bold text-navy">{dataset.name}</h2>
+        <p className="mt-1 text-xs text-slate-600">Coming soon</p>
+      </article>
+    )
+  }
+
+  return (
+    <Link href={`/datasets/${section}`} prefetch={false} className={styles.card}>
+      <div className={styles.thumbnail}>
+        <Image src={`/images/datasets/${section}.webp`} alt="" width={224} height={180}
+          loading={index < 9 ? 'eager' : 'lazy'} unoptimized />
+      </div>
+      <div className="min-w-0 flex-1 px-2.5 py-2 sm:px-3">
+        <h2 className="font-display text-[15px] font-bold leading-tight text-navy">{dataset.name}</h2>
+        <div className="mt-1.5 flex flex-wrap gap-x-1 gap-y-1">
+          {DATASET_FORMATS[section].map((format) => <span key={format} className={styles.format}>{format}</span>)}
+        </div>
+      </div>
+      <ArrowDownRight aria-hidden="true" size={16} className={styles.arrow} />
+    </Link>
+  )
 }
 
 export default function DatasetsPage() {
@@ -76,20 +80,11 @@ export default function DatasetsPage() {
 
   return (
     <>
-      <main className="min-h-screen bg-[#f5f6f7] pb-14 pt-[5.5rem] sm:pt-[5.75rem]">
+      <main className={`min-h-screen pb-14 pt-[5.5rem] sm:pt-[5.75rem] ${styles.surface}`}>
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <header className="flex min-h-[94px] items-center justify-between gap-6 overflow-hidden rounded-xl border border-slate-200 bg-[#ecf1f2] pl-4 sm:pl-6">
-            <div className="shrink-0 py-4">
-              <h1 className="font-display text-[clamp(1.65rem,3vw,2.65rem)] font-bold leading-[1.08] tracking-tight text-navy">Download GIS data</h1>
-              <p className="mt-2 text-xs text-slate-700 sm:text-sm">{datasets.length} datasets · 54 African countries</p>
-            </div>
-            <div aria-hidden="true" className="relative hidden h-[94px] w-[46%] sm:flex">
-              {tiles.map((tile) => <div key={tile.image} className={`relative min-w-0 flex-1 overflow-hidden border-l border-white/80 first:border-0 ${styles.raster}`}>
-                <Image src={`/images/mosaic/${tile.image}`} alt="" fill sizes="(min-width: 640px) 165px, 1px"
-                  className="object-cover" />
-                <span className="absolute bottom-2 left-2 rounded-sm bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-medium text-white">{tile.label}</span>
-              </div>)}
-            </div>
+          <header className={styles.heading}>
+            <h1 className="font-display text-[clamp(1.65rem,3vw,2.65rem)] font-bold leading-[1.08] tracking-tight text-navy">Download GIS data</h1>
+            <p className="mt-1.5 text-xs text-slate-700 sm:text-sm">{datasets.length} datasets · 54 African countries</p>
           </header>
 
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
@@ -112,11 +107,11 @@ export default function DatasetsPage() {
           </div>
 
           {kind === 'gis' ? (
-            <section aria-label="GIS datasets" className="mt-2.5">
+            <section aria-label="GIS datasets" className={`mt-2.5 ${styles.results}`}>
               <IndustryChips value={industry} onChange={(value) => update({ industry: value })} />
               <p className="mb-2 mt-0.5 text-[11px] font-medium text-slate-600" role="status">{shown.length} dataset{shown.length !== 1 ? 's' : ''}</p>
               {shown.length ? <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {shown.map((dataset) => <div key={dataset.id} className={styles.card}><Card dataset={dataset} /></div>)}
+                {shown.map((dataset, index) => <Card key={dataset.id} dataset={dataset} index={index} />)}
               </div> : <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-700">
                 <p>No datasets match this search and category.</p>
                 <button type="button" onClick={() => update({ query: '', industry: 'all' })}
@@ -125,16 +120,24 @@ export default function DatasetsPage() {
             </section>
           ) : (
             <section aria-label="PDF reports" className="mt-4 flex max-w-3xl flex-wrap items-center gap-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-              <Image src="/images/reports/zambia-profile-1.png" alt="Sample Zambia country report"
-                width={120} height={170} className="rounded border border-slate-200" />
+              <Image src="/images/datasets/country-profiles.webp" alt=""
+                width={120} height={96} unoptimized className="rounded border border-slate-200" />
               <div className="min-w-56 flex-1">
                 <h2 className="font-display text-xl font-bold text-navy">Country data profiles</h2>
-                <p className="mb-3 mt-1 text-sm text-slate-600">District maps and key figures in a PDF for each of Africa’s 54 countries.</p>
-                <Link href="/datasets/country-profiles" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">
+                <span className={styles.format}>PDF</span>
+                <Link href="/datasets/country-profiles" className="mt-2 flex w-fit items-center gap-2 text-sm font-semibold text-primary hover:underline">
                   Browse country reports <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               </div>
             </section>
+          )}
+          {(kind === 'reports' || shown.length > 0) && (
+            <p className="mt-4 text-[11px] text-slate-600">
+              Illustrative map previews from{' '}
+              <a className="underline underline-offset-2" href="https://worldview.earthdata.nasa.gov/">NASA Worldview</a>,{' '}
+              <a className="underline underline-offset-2" href="https://www.naturalearthdata.com/">Natural Earth</a>, and{' '}
+              <a className="underline underline-offset-2" href="https://www.geoboundaries.org/">geoBoundaries</a>.
+            </p>
           )}
         </div>
       </main>
